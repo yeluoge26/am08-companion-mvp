@@ -1,3 +1,4 @@
+import {createCharacterImports} from './character-imports.mjs';
 import {createAgeAccess} from './age-access.mjs';
 import http from 'node:http';
 import {createDigitalHuman} from './digital-human.mjs';
@@ -76,6 +77,7 @@ function password(value){if(typeof value!=='string'||value.length<12||value.leng
 function email(value){const e=text(value,254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))fail(400,'Invalid email address');return e}
 function safeUser(user){return {id:user.id,email:user.email,name:user.name,role:user.role,created:user.created}}
 function limit(key,max=12,windowMs=900000){const t=Date.now(),row=one('SELECT * FROM login_limits WHERE key=?',key);if(!row||row.reset<t){run('INSERT OR REPLACE INTO login_limits VALUES(?,?,?)',key,1,t+windowMs);return}if(row.count>=max)fail(429,'Too many attempts. Try again later.');run('UPDATE login_limits SET count=count+1 WHERE key=?',key)}
+const characterImports=createCharacterImports({db,data:DATA,fail,now,audit,text,transaction});
 const ageAccess=createAgeAccess({db,transaction,fail,now,audit,text});
 function publicCharacter(c){const settings=JSON.parse(c.settings||'{}');delete settings.prompt;const contentRating=ageAccess.rating(c.id).rating;const media=x=>x&&ageAccess.assetRestricted(new URL(x,ORIGIN).pathname)?'/private-media/'+c.id+'/'+(x===c.image?'image':'video'):x;c={...c,contentRating,image:media(c.image),video:media(c.video)};if(community.blocked('character',c.id))return {...c,name:'Content unavailable',description:'Content removed after review',image:'',video:null,settings:{},moderated:true};return {...c,age:settings.ageKnown===false?null:c.age,settings,tags:management.characterInfo(c).tags||'',seo_title:management.characterInfo(c).seo_title||'',seo_description:management.characterInfo(c).seo_description||''}}
 function visibleCharacter(cid,user,allowHidden=false){const c=one('SELECT * FROM characters WHERE id=?',cid);if(!c||!ageAccess.visible(cid,user?.id)||(!allowHidden&&community.blocked('character',cid))||c.owner_id&&c.owner_id!==user?.id||(!allowHidden&&!c.owner_id&&!management.published(cid)))fail(404,'Character not found');return c}
@@ -239,6 +241,8 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
   if(route.startsWith('/api/admin/')){
     if(user.role!=='admin')fail(403,'Administrator access required');
     const staff=rbac.authorize(user.id,method,route);user.staffRole=staff.role;user.permissions=staff.permissions;
+    if(route==='/api/admin/character-imports'&&method==='GET')return json(res,200,{characters:characterImports.list()});
+    if(/^\/api\/admin\/character-imports\/[^/]+$/.test(route)&&method==='PATCH')return json(res,200,characterImports.review(user.id,route.split('/').pop(),body));
     if(route==='/api/admin/age-access'&&method==='GET')return json(res,200,{requests:ageAccess.queue()});
     if(/^\/api\/admin\/age-access\/[^/]+$/.test(route)&&method==='PATCH')return json(res,200,ageAccess.review(user.id,route.split('/').pop(),body));
     if(route==='/api/admin/content-ratings'&&method==='GET')return json(res,200,{characters:ageAccess.ratings()});
@@ -280,6 +284,8 @@ function mime(file){if(MIME[path.extname(file)])return MIME[path.extname(file)];
 function serve(req,res,url){
  if(!['GET','HEAD'].includes(req.method))fail(405,'Method not allowed');
  const viewer=getSession(req)?.user_id;
+ const importMedia=url.pathname.match(/^\/admin-import-media\/([A-Za-z0-9_-]+)$/);
+ if(importMedia){const auth=authenticate({...req,headers:{...req.headers,'x-admin-context':'1'}});rbac.authorize(auth.user.id,'GET','/api/admin/character-imports');const file=characterImports.media(importMedia[1]);res.writeHead(200,{'Content-Type':mime(file),'Cache-Control':'private, no-store','Vary':'Cookie'});if(req.method==='HEAD')return res.end();return fs.createReadStream(file).pipe(res)}
  if(['/data.js','/catalog.json'].includes(url.pathname)){
   const source=JSON.parse(fs.readFileSync(path.join(ROOT,'public/data.js'),'utf8').split('=').slice(1).join('=').trim().replace(/;$/,''));
   const safeMedia=v=>!v||typeof v!=='string'||!/^\/?assets\//.test(v)||!ageAccess.assetRestricted(new URL(v,ORIGIN).pathname);

@@ -1,11 +1,12 @@
 export const STAFF_ROLES={
  superadmin:['*'],
- operations:['content.read','feedback.read','feedback.write','invites.read','invites.write','safety.read','safety.write','metrics.read','users.read','users.write','users.sessions','characters.read','characters.write','plans.read','pricing.read','growth.read','growth.write','config.read','config.write'],
- reviewer:['age.read','age.review','content.read','content.review','safety.read','reports.read','reports.write','appeals.read','appeals.write'],
+ operations:['imports.read','imports.review','content.read','feedback.read','feedback.write','invites.read','invites.write','safety.read','safety.write','metrics.read','users.read','users.write','users.sessions','characters.read','characters.write','plans.read','pricing.read','growth.read','growth.write','config.read','config.write'],
+ reviewer:['imports.read','imports.review','age.read','age.review','content.read','content.review','safety.read','reports.read','reports.write','appeals.read','appeals.write'],
  finance:['metrics.read','users.read','plans.read','plans.write','pricing.read','pricing.write','orders.read','orders.note','orders.cancel','orders.finance','credits.write'],
  support:['feedback.read','feedback.write','users.read','users.sessions','orders.read','orders.note','orders.cancel']
 };
 const ROUTES=[
+ ['GET',/^\/api\/admin\/character-imports$/,'imports.read'],['PATCH',/^\/api\/admin\/character-imports\/[^/]+$/,'imports.review'],
  ['GET',/^\/api\/admin\/age-access$/,'age.read'],['PATCH',/^\/api\/admin\/age-access\/[^/]+$/,'age.review'],
  ['GET',/^\/api\/admin\/content-ratings$/,'content.read'],['PATCH',/^\/api\/admin\/content-ratings\/[^/]+$/,'content.review'],
  ['GET',/^\/api\/admin\/health$/,'config.read'],

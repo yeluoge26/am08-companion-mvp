@@ -1,0 +1,20 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createCharacterImports} from '../character-imports.mjs';
+import {STAFF_ROLES,createRBAC} from '../rbac.mjs';
+test('private samples remain drafts, require versioned review and block media traversal',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'candy-import-test-')),db=new DatabaseSync(':memory:');
+ t.after(()=>{db.close();assert.equal(path.dirname(dir),os.tmpdir());fs.rmSync(dir,{recursive:true,force:true})});
+ fs.mkdirSync(path.join(dir,'cardland-preview/media'),{recursive:true});fs.writeFileSync(path.join(dir,'cardland-preview/preview.json'),JSON.stringify([{sourceId:'safe',name:'Sample'}]));fs.writeFileSync(path.join(dir,'cardland-preview/media/safe.img'),'fixture');
+ const fail=(status,message)=>{throw Object.assign(Error(message),{status})},transaction=f=>{db.exec('BEGIN');try{const r=f();db.exec('COMMIT');return r}catch(e){db.exec('ROLLBACK');throw e}};
+ const m=createCharacterImports({db,data:dir,fail,transaction,now:()=>new Date().toISOString(),audit(){},text:v=>{assert.ok(v);return v}});
+ assert.equal(m.list()[0].review.status,'draft');assert.equal(fs.readFileSync(m.media('safe'),'utf8'),'fixture');assert.throws(()=>m.media('../preview'),e=>e.status===404);
+ assert.equal(m.review('staff','safe',{status:'approved_sample',version:0,reason:'review'}).status,'approved_sample');
+ assert.throws(()=>m.review('staff','safe',{status:'needs_revision',version:0,reason:'stale'}),e=>e.status===409);
+ assert.equal(db.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='characters'").get().n,0,'review never publishes a member character');
+ assert.ok(STAFF_ROLES.operations.includes('imports.review'));assert.ok(!STAFF_ROLES.finance.includes('imports.read'));
+});
