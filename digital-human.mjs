@@ -61,6 +61,7 @@ export function createDigitalHuman({db,fail,id,now,audit,limit,operations,visibl
   const c=owned(user.id,cid);
   if(action==='stop')return stop(c);
   active(user.id,cid);
+  const conversation=one('SELECT character_id FROM conversations WHERE id=?',c.conversation_id);try{if(!conversation)fail(404,'Conversation not found');visibleCharacter(conversation.character_id,user)}catch(e){await stop(c).catch(()=>{});throw e}
   if(action==='status'){
    run('UPDATE avatar_calls SET heartbeat=? WHERE id=?',now(),cid);
    const s=await upstream('/api/live/status');if(!s.active){await stop(owned(user.id,cid));return {active:false}}
