@@ -4,6 +4,7 @@ import {createCharacterPreviews} from './character-previews.mjs';
 import {previewSeeds} from './character-preview-seeds.mjs';
 import {createCreativeWorkspace,orientations} from './creative-workspace.mjs';
 import {loadCatalog,migrateCatalog} from './catalog-source.mjs';
+import {createCatalogPreparation} from './catalog-preparation.mjs';
 import {createCharacterImports} from './character-imports.mjs';
 import {createAgeAccess} from './age-access.mjs';
 import http from 'node:http';
@@ -83,6 +84,7 @@ function password(value){if(typeof value!=='string'||value.length<12||value.leng
 function email(value){const e=text(value,254).toLowerCase();if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))fail(400,'Invalid email address');return e}
 function safeUser(user){return {id:user.id,email:user.email,name:user.name,role:user.role,created:user.created}}
 function limit(key,max=12,windowMs=900000){const t=Date.now(),row=one('SELECT * FROM login_limits WHERE key=?',key);if(!row||row.reset<t){run('INSERT OR REPLACE INTO login_limits VALUES(?,?,?)',key,1,t+windowMs);return}if(row.count>=max)fail(429,'Too many attempts. Try again later.');run('UPDATE login_limits SET count=count+1 WHERE key=?',key)}
+const catalogPreparation=createCatalogPreparation({db,data:DATA,fail,text,now,audit,transaction});
 const characterImports=createCharacterImports({db,data:DATA,fail,now,audit,text,transaction});
 const ageAccess=createAgeAccess({db,transaction,fail,now,audit,text});
 function publicCharacter(c){const settings=JSON.parse(c.settings||'{}');delete settings.prompt;const contentRating=ageAccess.rating(c.id).rating;const media=(x,kind)=>x&&ageAccess.assetRestricted(new URL(x,ORIGIN).pathname)?'/private-media/'+c.id+'/'+kind:x;settings.gallery=(settings.gallery||[]).map((x,i)=>media(x,'gallery-'+i));if(settings.greetingAudio)settings.greetingAudio=media(settings.greetingAudio,'greeting');c={...c,contentRating,image:media(c.image,'image'),video:media(c.video,'video')};if(community.blocked('character',c.id))return {...c,name:'Content unavailable',description:'Content removed after review',image:'',video:null,settings:{},moderated:true};return {...c,age:settings.ageKnown===false?null:c.age,settings,tags:management.characterInfo(c).tags||'',seo_title:management.characterInfo(c).seo_title||'',seo_description:management.characterInfo(c).seo_description||''}}
@@ -273,6 +275,8 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
     if(route==='/api/admin/asset-library'&&method==='GET'){const file=path.join(DATA,'cardland-public/report.json');return json(res,200,{report:fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{},characters:catalog.map(c=>({id:c.id,name:c.name,gender:c.gender,style:c.style,video:!!c.video,settings:{sourceId:c.settings?.sourceId,orientation:c.settings?.orientation||'unspecified'}}))})}
     if(route==='/api/admin/call-pool'&&method==='GET')return json(res,200,digitalHuman.report());
     if(route==='/api/admin/call-pool'&&method==='PUT')return json(res,200,digitalHuman.saveConfig(user.id,body));
+    if(route==='/api/admin/catalog-preparation'&&method==='GET')return json(res,200,catalogPreparation.list(url));
+    if(/^\/api\/admin\/catalog-preparation\/[^/]+$/.test(route)&&method==='PATCH')return json(res,200,catalogPreparation.review(user.id,route.split('/').pop(),body));
     if(route==='/api/admin/character-imports'&&method==='GET')return json(res,200,{characters:characterImports.list()});
     if(/^\/api\/admin\/character-imports\/[^/]+$/.test(route)&&method==='PATCH')return json(res,200,characterImports.review(user.id,route.split('/').pop(),body));
     if(route==='/api/admin/age-access'&&method==='GET')return json(res,200,{requests:ageAccess.queue()});

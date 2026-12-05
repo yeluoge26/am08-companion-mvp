@@ -10,6 +10,7 @@ const ROUTES=[
  ['GET',/^\/api\/admin\/character-previews(?:\/[^/]+\/history)?$/,'previews.read'],['PUT',/^\/api\/admin\/character-previews\/[^/]+$/,'previews.write'],['POST',/^\/api\/admin\/character-previews\/[^/]+\/review$/,'previews.read'],
  ['GET',/^\/api\/admin\/asset-library$/,'imports.read'],
  ['GET',/^\/api\/admin\/call-pool$/,'calls.read'],['PUT',/^\/api\/admin\/call-pool$/,'config.write'],
+ ['GET',/^\/api\/admin\/catalog-preparation$/,'imports.read'],['PATCH',/^\/api\/admin\/catalog-preparation\/[^/]+$/,'imports.review'],
  ['GET',/^\/api\/admin\/character-imports$/,'imports.read'],['PATCH',/^\/api\/admin\/character-imports\/[^/]+$/,'imports.review'],
  ['GET',/^\/api\/admin\/age-access$/,'age.read'],['PATCH',/^\/api\/admin\/age-access\/[^/]+$/,'age.review'],
  ['GET',/^\/api\/admin\/content-ratings$/,'content.read'],['PATCH',/^\/api\/admin\/content-ratings\/[^/]+$/,'content.review'],
