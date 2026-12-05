@@ -27,3 +27,10 @@
 服务器使用共享素材目录和流式传输，避免每次代码发布复制约 2 GB 素材。私有目录不能通过网站直链访问。来源素材不加入 Git。
 
 已执行 141 项自动化测试；本地浏览器验证手机宽度、分类筛选、无旧素材请求，图片返回 200、视频和音频 Range 返回 206、未登录后台请求返回 401。上线另核对发布哈希、目录数量、数据库完整性及旧素材路径拒绝访问。
+
+
+## 数据盘布局
+
+200 GB 的 `/dev/sdb` 通过 UUID 挂载至 `/data`（已有 fstab 配置）。素材迁移到 `/data/candy-mvp/materials/`，包含 `public-assets`、`cardland-library`、`cardland-public`、`cardland-preview`。原 `/var/lib/candy-mvp/` 下对应位置保留符号链接，既有 URL 不变；账户数据库不移动。
+
+`scripts/move-media-to-data.py` 使用 rsync 保留跨目录硬链接，目录校验和及 483 项媒体哈希验证通过后切换链接，验证服务和图片/视频/音频 Range，再移除系统盘原副本。失败自动恢复旧路径。服务增加 `RequiresMountsFor` 和挂载点条件，避免数据盘缺失时误启动。后续素材上传脚本解析实际路径，在数据盘内暂存与替换，不回落到系统盘。

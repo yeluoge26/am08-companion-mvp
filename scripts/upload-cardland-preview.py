@@ -15,7 +15,7 @@ remote='/tmp/candy-preview-'+str(time.time_ns())+'.tar.gz'
 script=r'''
 from pathlib import Path
 import tarfile,os,pwd,time,shutil
-archive=Path(ARCHIVE);base=Path('/var/lib/candy-mvp');target=base/'cardland-preview';stage=base/('cardland-preview-'+str(time.time_ns()));stage.mkdir(mode=0o700)
+archive=Path(ARCHIVE);base=Path('/var/lib/candy-mvp');base=(base/'cardland-preview').resolve().parent if (base/'cardland-preview').is_symlink() else base;target=base/'cardland-preview';stage=base/('cardland-preview-'+str(time.time_ns()));stage.mkdir(mode=0o700)
 with tarfile.open(archive) as tar:tar.extractall(stage,filter='data')
 uid=pwd.getpwnam('candy-mvp').pw_uid;gid=pwd.getpwnam('candy-mvp').pw_gid
 for p in [stage,*stage.rglob('*')]:os.chown(p,uid,gid);p.chmod(0o700 if p.is_dir() else 0o600)

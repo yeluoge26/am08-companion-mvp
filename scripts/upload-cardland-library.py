@@ -12,7 +12,7 @@ if not archive.exists() or archive.stat().st_mtime<latest:
 script=r'''
 from pathlib import Path
 import tarfile,os,pwd,time,shutil,json,sys
-base=Path('/var/lib/candy-mvp');stage=base/('cardland-stage-'+str(time.time_ns()));stage.mkdir(mode=0o700)
+base=Path('/var/lib/candy-mvp');base=(base/'cardland-library').resolve().parent if (base/'cardland-library').is_symlink() else base;stage=base/('cardland-stage-'+str(time.time_ns()));stage.mkdir(mode=0o700)
 with tarfile.open(fileobj=sys.stdin.buffer,mode='r|gz') as tar:tar.extractall(stage,filter='data')
 report=json.loads((stage/'cardland-public/report.json').read_text());assert report['publishedCandidates']>0
 site=json.loads((stage/'cardland-public/site.json').read_text());media=stage/'cardland-public/media';media.mkdir()
