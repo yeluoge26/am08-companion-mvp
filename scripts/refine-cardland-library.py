@@ -19,7 +19,11 @@ def run(file):
   assert all(isinstance(d.get(k),str) and len(d[k])>=20 for k in ['background','personality','speech','greeting']);assert len(d['levelHints'])==5
   d['sourceId']=cid;sync.save(target,d);return 'ready'
  except Exception as e:return type(e).__name__
-files=sorted((sync.OUT/'records').glob('*.json'))
-with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
- for i,result in enumerate(pool.map(run,files),1):
-  if i%10==0:print('Personas',i,'/',len(files),result,flush=True)
+if __name__=='__main__':
+ files=sorted((sync.OUT/'records').glob('*.json'));results=[]
+ with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+  for i,result in enumerate(pool.map(run,files),1):
+   results.append({'id':files[i-1].stem,'result':result})
+   if i%10==0 or i==len(files):print('Personas',i,'/',len(files),result,flush=True)
+ sync.save(sync.ROOT/'data/persona-preparation-results.json',results)
+ print('Missing drafts',sum(x['result'] not in ['ready','cached'] for x in results),flush=True)

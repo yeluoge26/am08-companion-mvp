@@ -322,6 +322,8 @@ function serve(req,res,url){
  const viewer=getSession(req)?.user_id;
  const importMedia=url.pathname.match(/^\/admin-import-media\/([A-Za-z0-9_-]+)$/);
  if(importMedia){const auth=authenticate({...req,headers:{...req.headers,'x-admin-context':'1'}});rbac.authorize(auth.user.id,'GET','/api/admin/character-imports');const file=characterImports.media(importMedia[1]);res.writeHead(200,{'Content-Type':mime(file),'Cache-Control':'private, no-store','Vary':'Cookie'});if(req.method==='HEAD')return res.end();return fs.createReadStream(file).pipe(res)}
+ const preparationMedia=url.pathname.match(/^\/admin-preparation-media\/([A-Za-z0-9_-]{1,80})\/(\d+)$/);
+ if(preparationMedia){const auth=authenticate({...req,headers:{...req.headers,'x-admin-context':'1'}});rbac.authorize(auth.user.id,'GET','/api/admin/catalog-preparation');const file=catalogPreparation.media(preparationMedia[1],Number(preparationMedia[2]));res.writeHead(200,{'Content-Type':mime(file),'Cache-Control':'private, no-store','Vary':'Cookie'});if(req.method==='HEAD')return res.end();return fs.createReadStream(file).pipe(res)}
  if(['/data.js','/catalog.json'].includes(url.pathname)){
   const source=structuredClone(catalogue.source);
   const safeMedia=v=>!v||typeof v!=='string'||!/^\/?assets\//.test(v)||!ageAccess.assetRestricted(new URL(v,ORIGIN).pathname);
