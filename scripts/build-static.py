@@ -8,7 +8,7 @@ catalog=json.loads((root/'public/catalog.json').read_text(encoding='utf8'))
 profiles={c['route']:c['id'] for c in catalog if c.get('route')}
 runtime='window.CANDY_ROUTES='+json.dumps(routes)+';\nwindow.CANDY_PROFILE_LOOKUP='+json.dumps(profiles)+';\n'+(source/'site-runtime.source.js').read_text(encoding='utf8')
 (dist/'site-runtime.js').write_text(runtime,encoding='utf8')
-for file in ['app.js','app.css','admin-ui.js','i18n.js','data.js','catalog.json']:shutil.copy2(root/'public'/file,dist/file)
+for file in [p.name for p in (root/'public').iterdir() if p.is_file() and p.suffix in ['.js','.css','.json']]:shutil.copy2(root/'public'/file,dist/file)
 app=(root/'public/index.html').read_text(encoding='utf8').replace('content="server"','content="static"').replace('href="/','href="').replace('src="/','src="')
 (dist/'app.html').write_text(app,encoding='utf8')
 homepage=BeautifulSoup((dist/'index.html').read_text(encoding='utf8'),'html.parser')
