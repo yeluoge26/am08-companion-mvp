@@ -14,7 +14,7 @@ with tarfile.open(archive, 'w:gz') as tar:
     for name in names:
         payload=subprocess.check_output(['git','show',revision+':'+name],cwd=root)
         manifest['files'][name]=hashlib.sha256(payload).hexdigest()
-        info=tarfile.TarInfo(name);info.size=len(payload);info.mode=0o644;tar.addfile(info,io.BytesIO(payload))
+        info=tarfile.TarInfo('deployment-demo/'+Path(name).name if name.startswith('public/assets/demo/') else name);info.size=len(payload);info.mode=0o644;tar.addfile(info,io.BytesIO(payload))
     payload=json.dumps(manifest).encode(); info=tarfile.TarInfo('release.json'); info.size=len(payload);info.mode=0o644;tar.addfile(info,io.BytesIO(payload))
 ssh = paramiko.SSHClient()
 ssh.set_missing_host_key_policy(paramiko.AutoAddPolicy())
@@ -32,7 +32,7 @@ try:
     print(run('if systemctl cat candy-mvp-backup.service >/dev/null 2>&1; then systemctl start candy-mvp-backup.service; else cd /opt/candy-mvp/current && runuser -u candy-mvp -- env DATA_DIR=/var/lib/candy-mvp /usr/local/bin/node scripts/operator.mjs backup; fi && systemctl is-active candy-mvp'))
     run('mkdir '+shlex.quote(release)+' && cp -a /opt/candy-mvp/current/. '+shlex.quote(release)+'/')
     with ssh.open_sftp() as s: s.put(str(archive), '/tmp/candy-code-update.tar.gz')
-    run('tar -xzf /tmp/candy-code-update.tar.gz -C '+shlex.quote(release)+' && cd '+shlex.quote(release)+' && /usr/local/bin/node --check server.mjs && /usr/local/bin/node --check management.mjs && /usr/local/bin/node --check public/admin-ui.js')
+    run('tar -xzf /tmp/candy-code-update.tar.gz -C '+shlex.quote(release)+' && mkdir -p '+shlex.quote(release+'/public/assets/demo')+' && cp -a '+shlex.quote(release+'/deployment-demo/.')+' '+shlex.quote(release+'/public/assets/demo/')+' && cd '+shlex.quote(release)+' && /usr/local/bin/node --check server.mjs && /usr/local/bin/node --check management.mjs && /usr/local/bin/node --check public/admin-ui.js')
     try:
         run('ln -sfn '+shlex.quote(release)+' /opt/candy-mvp/current && systemctl restart candy-mvp')
         time.sleep(2)
