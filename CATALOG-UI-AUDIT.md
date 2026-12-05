@@ -80,3 +80,14 @@ The integrity report checks saved asset hashes/sizes, persona fields, five relat
 Private assets and indexes live on `/data/candy-mvp/materials` in production. Incremental upload backs up changed source records, checks for concurrent changes and preserves staff review notes. Changed preparation data resets previously ready items to pending review. Private preview routes require staff import permission; anonymous requests return 401.
 
 Production verification: contextual scene drafting used two existing guest messages without changing quota; authenticated preparation filters returned 616 text holds, 168 portrait holds and 806 published roles. Evidence export returned 1,590 entries; anonymous export returned 401. Mobile scene dialog height follows the visual viewport for keyboard resizing.
+
+
+## 2026-12-05 independent voice calls and renderer verification
+
+- Added an audio-only microphone button beside video. Push-to-talk uses existing reviewed chat replies, ASR and OmniVoice TTS; no camera, TRTC room, Vidu start or credit holds. Beta voice has no extra credit charge; ordinary chat quotas remain enforced. 120-second sessions, per-user isolation, bounded capacity/rate/response sizes, expiry, abort on hangup, and audit records.
+- Tested real recorded audio → ASR → role reply → TTS → browser playback. Mobile viewport 390×844 has no horizontal overflow, hangup ends microphone tracks, and test balance remains 3600. This is browser mobile emulation, not a physical-phone acceptance test.
+- Confirmed the reported forest-priest role's saved portrait matches the blue-haired elf. Real Vidu vidu-s2 session through TRTC returned 836×1254 video; five samples advanced from 346 to 415 decoded frames with different pixel hashes. Speech request accepted and no renderer speech failure reported. Exact lip-sync quality still requires human listening/viewing acceptance.
+- Renderer start now returns the image submitted to Vidu; the MVP rejects mismatched/missing binding and stops startup. This checks source-image selection, not a biometric identity guarantee.
+- Video UI now waits for advancing decoded frames before reporting media-ready/starting billing; a missing playable stream cancels the call. Existing 2 credits/second pricing is unchanged.
+- Operator setup: run scripts/enable-voice-bridge.py and scripts/bind-renderer-avatar.py before deploying strict binding validation. Both routes stay behind existing Basic auth. Only isolated renderer processes are patched; original Xiaoya app remains unchanged.
+- Real media verification used a direct QA renderer session and a browser harness for room metadata, without charging a member ledger. Billing and ownership paths are covered separately by automated call-pool tests.

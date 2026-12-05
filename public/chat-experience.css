@@ -4,3 +4,5 @@
 @media(max-width:768px){.h5-conversation .chat-layout.has-conversation,.chat-layout.guest-layout{grid-template-columns:minmax(0,1fr)}.chat-top-actions{padding:6px 12px;gap:7px}.chat-top-actions .chip{flex:1;text-align:center;font-size:12px;padding:9px 8px}.chat-icon-button{width:40px;height:40px}.info-open .chat-character-info{top:0;bottom:0;z-index:120;padding-bottom:env(safe-area-inset-bottom)}.scene-dialog{padding:20px;border-radius:18px}.scene-footer{flex-direction:column}.scene-footer button{min-height:44px}.guest-chat .chat-header{min-height:56px}.h5-keyboard .chat-top-actions{display:none}}
 
 #image-draft-form:has(.scene-custom:not([open]))>button[type=submit]{display:none}
+
+.voice-call {max-width:560px}.voice-portrait {display:block;width:112px;height:112px;object-fit:cover;border-radius:50%;margin:24px auto}.voice-call [data-controls] {display:flex;flex-wrap:wrap;gap:10px}.voice-call [data-controls][hidden] {display:none}

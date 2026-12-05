@@ -46,7 +46,7 @@ for folder in [second,proxy]:
     for p in [folder,*folder.rglob('*')]:os.chown(p,user.pw_uid,user.pw_gid)
 site=pathlib.Path('/etc/nginx/sites-available/fifa26.buzz');before=site.read_text()
 location='''
- location ~ ^/candy-bridge-2/(api/(live/(start|status|stop)|interrupt|say|call/transcribe|health))$ {
+ location ~ ^/candy-bridge-2/(api/(live/(start|status|stop)|interrupt|say|call/transcribe|tts/preview|health))$ {
   auth_basic "Candy renderer";
   auth_basic_user_file /etc/nginx/candy-bridge.htpasswd;
   client_max_body_size 3m;

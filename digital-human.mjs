@@ -49,7 +49,9 @@ export function createDigitalHuman({db,fail,id,now,audit,limit,operations,visibl
   starting.add(cid);
   try{
    const existing=await upstream('/api/live/status');if(existing.active){run("UPDATE avatar_calls SET status='failed',error='Upstream already occupied' WHERE id=?",cid);fail(409,'Digital human line is already occupied')}
-   const result=await upstream('/api/live/start',{image_uri:new URL(image.pathname,env.DIGITAL_HUMAN_ASSET_ORIGIN||origin).href,mode:'managed',managed_provider:'trtc'});
+   const imageURI=new URL(image.pathname,env.DIGITAL_HUMAN_ASSET_ORIGIN||origin).href;
+   const result=await upstream('/api/live/start',{image_uri:imageURI,mode:'managed',managed_provider:'trtc'});
+   if(result.avatar_binding?.image_uri!==imageURI||result.avatar_binding?.provider!=='vidu')fail(502,'Renderer character image binding could not be verified');
    if(owned(user.id,cid).status!=='starting')fail(409,'Call cancelled while connecting');
    const rtc=result.rtc;if(!rtc||rtc.provider!=='trtc'||!rtc.token||!rtc.channel_id)fail(502,'Unsupported digital human room');
    run("UPDATE avatar_calls SET status='active',rtc=?,live_id=?,heartbeat=? WHERE id=?",JSON.stringify(rtc),String(result.live_id||''),now(),cid);audit(user.id,'call.started',cid,{characterId:character.id,maxSeconds:120});

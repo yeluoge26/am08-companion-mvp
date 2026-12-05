@@ -20,11 +20,20 @@ window.createDigitalHumanUI=({api,onTranscript,esc,onError})=>{
   if(oldRTC){try{await oldRTC.exitRoom()}catch{}try{oldRTC.destroy()}catch{}}await ending;
  }
  function loadSDK(){if(window.TRTC)return Promise.resolve();return new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://web.sdk.qcloud.com/trtc/webrtc/v5/dist/trtc.js';script.onload=()=>window.TRTC?resolve():reject(Error('视频组件加载失败'));script.onerror=()=>reject(Error('视频组件加载失败，请检查网络'));document.head.append(script)})}
+ async function waitForFrames(token){
+  const deadline=performance.now()+8000;let previous=-1;
+  while(current(token)&&performance.now()<deadline){
+   const video=node('[data-call-remote] video');
+   if(video&&video.videoWidth>0&&video.readyState>=2&&!video.paused){const frames=video.getVideoPlaybackQuality?.().totalVideoFrames??video.currentTime;if(previous>=0&&frames>previous)return;previous=frames}
+   await new Promise(resolve=>setTimeout(resolve,150));
+  }
+  throw Error('未收到可播放的数字人画面，通话已取消');
+ }
  async function join(room,token){
   await loadSDK();if(!current(token))return;
   rtc=TRTC.create();resumeAudio=[];
   rtc.on(TRTC.EVENT.AUTOPLAY_FAILED,e=>{if(typeof e.resume==='function')resumeAudio.push(e.resume);if(node('[data-call-audio]'))node('[data-call-audio]').hidden=false});
-  rtc.on(TRTC.EVENT.REMOTE_VIDEO_AVAILABLE,async e=>{try{if(!current(token))return;await rtc.startRemoteVideo({userId:e.userId,streamType:e.streamType,view:node('[data-call-remote]'),option:{fillMode:'contain'}});if(node('[data-call-still]'))node('[data-call-still]').hidden=true;const ready=await api('/api/calls/'+call.id+'/ready',{method:'POST',body:{}});if(!current(token))return;call={...call,...ready};clock.sync(ready);node('[data-call-record]').disabled=false;status('已连接数字人。点击“开始说话”录音。')}catch{status('视频暂时无法播放，请结束后重试')}});
+  rtc.on(TRTC.EVENT.REMOTE_VIDEO_AVAILABLE,async e=>{try{if(!current(token))return;await rtc.startRemoteVideo({userId:e.userId,streamType:e.streamType,view:node('[data-call-remote]'),option:{fillMode:'contain'}});await waitForFrames(token);if(!current(token))return;if(node('[data-call-still]'))node('[data-call-still]').hidden=true;const ready=await api('/api/calls/'+call.id+'/ready',{method:'POST',body:{}});if(!current(token))return;call={...call,...ready};clock.sync(ready);node('[data-call-record]').disabled=false;status('已连接数字人。点击“开始说话”录音。')}catch(e){if(current(token)){await stop();onError?.(e.message||'视频暂时无法播放')}}});
   rtc.on(TRTC.EVENT.ERROR,()=>status('音视频连接异常，请结束后重试'));
   await rtc.enterRoom({sdkAppId:Number(room.app_id),userId:room.user_id,userSig:room.token,strRoomId:String(room.channel_id),scene:'rtc',enableAutoPlayDialog:false});
  }

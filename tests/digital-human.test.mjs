@@ -12,7 +12,7 @@ function fixture(t){
  const api=createDigitalHuman({db,id:()=>String(++count),now:()=>new Date().toISOString(),fail:(status,message)=>{throw Object.assign(Error(message),{status})},audit(){},limit(){},operations:{access:()=>({allowed:true})},visibleCharacter:()=>({id:'char',image:'assets/test.jpg'}),community:{blocked:()=>state.blocked},origin:'https://am08.one',env:{DIGITAL_HUMAN_ENABLED:'true',DIGITAL_HUMAN_URL:'http://127.0.0.1:8796',DIGITAL_HUMAN_AUTH:'test-only'},fetchImpl:async(url,options)=>{
   const path=new URL(url).pathname;requests.push({path,body:options.body});
   if(path==='/api/live/status')return Response.json({active:state.active,speaking:false,live_id:'owned-room',transcripts:state.transcripts||[]});
-  if(path==='/api/live/start'){if(state.waitStart)await state.waitStart;state.active=true;return Response.json({live_id:'owned-room',rtc:{provider:'trtc',channel_id:'room',token:'temporary'}})}
+  if(path==='/api/live/start'){if(state.waitStart)await state.waitStart;state.active=true;return Response.json({live_id:'owned-room',avatar_binding:{image_uri:state.wrongImage?'https://wrong.example/image.jpg':JSON.parse(options.body).image_uri,provider:'vidu'},rtc:{provider:'trtc',channel_id:'room',token:'temporary'}})}
   if(path==='/api/live/stop'){if(state.failStop)return Response.json({}, {status:502});state.active=false;return Response.json({})}
   if(path==='/api/say'&&state.waitSay)await state.waitSay;
   if(path==='/api/call/transcribe')return Response.json({text:'Recognized speech'});
@@ -64,3 +64,5 @@ test('hangup holds the slot until pending speech completes',async t=>{
  release();await speech;await hangup;assert.equal(state.active,false);
  assert.equal(requests.at(-1).path,'/api/live/stop');
 });
+
+test('wrong renderer source-image binding stops startup',async t=>{const {api,state}=fixture(t);state.wrongImage=true;await assert.rejects(api.start({id:'a'},'ca',{consent:true}),e=>e.status===502);assert.equal(state.active,false);assert.equal(api.hasActive('a'),false)});

@@ -23,7 +23,7 @@ a=json.loads(pathlib.Path('/tmp/candy-bridge-access.json').read_text())
 passwordHash=subprocess.check_output(['openssl','passwd','-apr1','-stdin'],input=a['password'].encode()).decode().strip();auth=pathlib.Path('/etc/nginx/candy-bridge.htpasswd');auth.write_text(a['username']+':'+passwordHash+'\n');os.chown(auth,0,grp.getgrnam('www-data').gr_gid);auth.chmod(0o640)
 site=pathlib.Path('/etc/nginx/sites-available/fifa26.buzz');s=site.read_text();before=s
 location='''
- location ~ ^/candy-bridge/(api/(live/(start|status|stop)|interrupt|say|call/transcribe|health))$ {
+ location ~ ^/candy-bridge/(api/(live/(start|status|stop)|interrupt|say|call/transcribe|tts/preview|health))$ {
   auth_basic "Candy renderer";
   auth_basic_user_file /etc/nginx/candy-bridge.htpasswd;
   rewrite ^/candy-bridge/(.*)$ /$1 break;
