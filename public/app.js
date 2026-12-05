@@ -118,7 +118,7 @@ async function sendChat(e){
   while(true){const {done,value}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});let split;while((split=buffer.indexOf('\n\n'))>=0){const block=buffer.slice(0,split);buffer=buffer.slice(split+2);const type=block.split('\n').find(l=>l.startsWith('event:'))?.slice(6).trim();const raw=block.split('\n').filter(l=>l.startsWith('data:')).map(l=>l.slice(5).trimStart()).join('\n');if(type&&raw)handle(type,JSON.parse(raw))}}
   if(!finished)throw Error('Connection interrupted. Reload the conversation to check saved messages.');
  }catch(err){lastAssistant=null;if(err.name!=='AbortError'){if(saved)failReply(err.message,lastSaved);else toast(err.message)}}
- finally{activeChatController=null;button.disabled=false;button.textContent='Send';if(form.isConnected)input.focus()}
+ finally{activeChatController=null;button.disabled=false;button.textContent='Send';if(form.isConnected&&!document.querySelector('dialog.digital-call[open]'))input.focus()}
  return lastAssistant;
 }
 

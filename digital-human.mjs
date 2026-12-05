@@ -6,7 +6,7 @@ export function createDigitalHuman({db,fail,id,now,audit,limit,operations,visibl
  CREATE UNIQUE INDEX IF NOT EXISTS avatar_single_slot ON avatar_calls((1)) WHERE status IN ('starting','active','ending');
  CREATE TABLE IF NOT EXISTS avatar_speech(call_id TEXT REFERENCES avatar_calls(id) ON DELETE CASCADE,message_id TEXT,PRIMARY KEY(call_id,message_id));`);
  const enabled=()=>env.DIGITAL_HUMAN_ENABLED==='true'&&!!env.DIGITAL_HUMAN_URL&&!!env.DIGITAL_HUMAN_AUTH;
- const capabilities=()=>({available:enabled(),maxSeconds:120,maxConcurrent:1,cameraUploaded:false,mode:'turn-based',dailyCalls:5});
+ const capabilities=()=>({available:enabled(),maxSeconds:120,maxConcurrent:1,cameraUploaded:false,mode:'automatic-vad',dailyCalls:5});
  async function upstream(route,body,form){
   if(!enabled())fail(503,'Digital human service is not configured');
   const base=new URL(env.DIGITAL_HUMAN_URL);if(base.protocol!=='https:'&&!(env.NODE_ENV!=='production'&&['127.0.0.1','localhost'].includes(base.hostname)))fail(503,'Digital human service requires HTTPS');

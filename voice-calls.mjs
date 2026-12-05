@@ -5,7 +5,7 @@ export function createVoiceCalls({db,id,now,fail,audit,limit,operations,visibleC
  CREATE UNIQUE INDEX IF NOT EXISTS voice_user_slot ON voice_calls(user_id) WHERE status='active';`);
  let node;try{node=env.DIGITAL_HUMAN_NODES?JSON.parse(env.DIGITAL_HUMAN_NODES)[0]:{url:env.DIGITAL_HUMAN_URL,auth:env.DIGITAL_HUMAN_AUTH}}catch{}
  const enabled=()=>env.VOICE_CALL_ENABLED!=='false'&&!!node?.url&&!!node?.auth;
- const capabilities=()=>({available:enabled(),mode:'push-to-talk',maxSeconds:120,pricePerSecond:0,chatQuotaApplies:true,cameraUploaded:false});
+ const capabilities=()=>({available:enabled(),mode:'automatic-vad',maxSeconds:120,pricePerSecond:0,chatQuotaApplies:true,cameraUploaded:false});
  const pending=new Map();
  function end(c){run("UPDATE voice_calls SET status='ended' WHERE id=?",c.id);pending.get(c.id)?.abort();if(c.status==='active')audit(c.user_id,'voice-call.ended',c.id);return {active:false,charged:0}}
  function maintenance(){for(const c of db.prepare("SELECT * FROM voice_calls WHERE status='active' AND (expires<=? OR heartbeat<=?)").all(now(),new Date(Date.now()-45000).toISOString()))end(c)}
