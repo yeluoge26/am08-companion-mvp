@@ -51,6 +51,10 @@ All 1,590 directory entries are staged separately from public characters at `/ad
 
 After the 2026-12-05 preparation pass: 966 private source records and 966 persona drafts, 742 roles with saved media, 991 asset integrity checks passed, and 624 directory entries awaiting content review. All 1,590 entries completed the preparation triage pass with no unresolved technical request failures. This is not a full-media-completion claim: 322 temporal-review tasks, 230 visual-review tasks and 13 older media-review holds remain. Public roles remain 250. No exact duplicate background, personality, speech or greeting fields were found; human editorial review is still required.
 
+Subsequent explicit publication request on 2026-12-05: 491 completed entries with available reviewed portraits were added, bringing the public catalogue to 741. Existing entries and operator edits were preserved. The other 225 archived drafts lack an available portrait, and 624 metadata entries still await content review. Publication does not relabel generated personas as editorially refined. The batch has an audit record and catalogue/database rollback copies. A 390px browser check verified a new profile, loaded portrait, chat entry, real guest reply and quota decrement from 5 to 4. The 156 application tests and four publication-builder tests passed.
+
+Explicit publication tooling: `python scripts/build-prepared-release.py` stages a separate manifest; `python scripts/publish-prepared-release.py` previews counts, and `--apply` publishes the staged batch. It verifies the previous live manifest, source asset hashes, newly introduced IDs, published persona fields and server health. Never invoke publication merely to refresh private preparation.
+
 ```powershell
 python scripts/prepare-cardland-pending.py --workers 6
 python scripts/refine-cardland-library.py --workers 8
