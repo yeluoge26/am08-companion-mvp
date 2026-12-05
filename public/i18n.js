@@ -1,7 +1,14 @@
 (() => {
 'use strict';
 // Exact UI phrases only. User-authored content is explicitly marked translate="no".
-const zh = Object.fromEntries(`Character portrait and interaction|角色形象与互动
+const zh = Object.fromEntries(`Confirm your age before entering|进入前，请确认你的年龄
+This site is only available to people aged 18 or older.|本站仅向年满 18 周岁的用户开放。
+Guests can only browse standard content. Restricted content remains hidden unless your account is independently verified as 22 or older, approved, and opted in.|访客只能浏览普通内容。成人限定内容始终隐藏，仅向满 22 周岁、通过独立年龄核验审批并主动开启的账号开放。
+This declaration permits site entry only, not restricted content access. You will not need to confirm again before each chat.|此次确认仅用于进入网站，不等于成人限定内容审批。进入后无需在每次聊天前重复确认。
+Terms and privacy summary|条款与隐私摘要
+I am 18 or older. Agree and enter.|我已满 18 岁，同意并进入
+Under 18 / Leave site|未满 18 岁 / 离开网站
+Character portrait and interaction|角色形象与互动
 View character gallery|查看角色图集
 Continue your story together|与你一起，续写故事
 Chat interactions|聊天互动

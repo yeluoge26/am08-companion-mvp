@@ -97,7 +97,7 @@ test('public editorial review and isolated five-reply guest experience',async t=
   assert.equal((await call('/api/admin/comments/'+key+'/history',{actor:admin})).body.history.length,1);
  });
  await t.test('adult or archived characters hide both previews and guest access',async()=>{
-  const rating=await call('/api/admin/content-ratings/'+cid,{actor:admin,method:'PATCH',body:{rating:'adult',version:0,reason:'test gating'}});assert.equal(rating.status,200);
+  const rating=await call('/api/admin/content-ratings/'+cid,{actor:admin,method:'PATCH',body:{rating:'adult',version:0,reason:'test gating',evidence:{kind:'text',reference:'qa-fixture#review',description:'Synthetic test classification evidence',confirmedExplicit:true}}});assert.equal(rating.status,200);
   assert.equal((await call('/api/characters/'+cid+'/preview')).status,404);assert.equal((await call('/api/guest/characters/'+cid,{actor:guest})).status,404);
  });
 });

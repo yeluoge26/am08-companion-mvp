@@ -27,7 +27,8 @@ test('Age approval and restricted-content access boundaries',async t=>{
  await call('/api/favorites/'+c.id,{actor:a,method:'PUT',body:{}});
  await t.test('only reviewers may classify; direct media and bootstrap are protected',async()=>{
   assert.equal((await call('/api/admin/content-ratings/'+c.id,{actor:a,method:'PATCH',body:{rating:'adult',version:0,reason:'test'}})).status,403);
-  assert.equal((await call('/api/admin/content-ratings/'+c.id,{actor:admin,headers,method:'PATCH',body:{rating:'adult',version:0,reason:'Verified adult-only fixture'}})).status,200);
+  assert.equal((await call('/api/admin/content-ratings/'+c.id,{actor:admin,headers,method:'PATCH',body:{rating:'adult',version:0,reason:'Source flag alone'}})).status,400);
+  assert.equal((await call('/api/admin/content-ratings/'+c.id,{actor:admin,headers,method:'PATCH',body:{rating:'adult',version:0,reason:'Verified adult-only fixture',evidence:{kind:'text',reference:'qa-fixture#review',description:'Synthetic test classification evidence',confirmedExplicit:true}}})).status,200);
   assert.ok(!(await call('/api/characters')).body.characters.some(x=>x.id===c.id));
   assert.equal((await call('/api/characters/'+c.id,{actor:a})).status,404);
   for(const url of [image,'/private-media/'+c.id+'/image'])for(const method of ['GET','HEAD'])assert.equal((await fetch(origin+url,{method,headers:{Cookie:a.cookie,Range:'bytes=0-20'}})).status,404);
