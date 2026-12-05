@@ -1,3 +1,6 @@
+import {createGuestChat} from './guest-chat.mjs';
+import {createCharacterPreviews} from './character-previews.mjs';
+import {previewSeeds} from './character-preview-seeds.mjs';
 import {createCreativeWorkspace,orientations} from './creative-workspace.mjs';
 import {loadCatalog,migrateCatalog} from './catalog-source.mjs';
 import {createCharacterImports} from './character-imports.mjs';
@@ -108,6 +111,9 @@ async function sendReset(email,token){const message={to:email,subject:'Reset you
 function grantOrder(order,eventKey){return management.grant(order,eventKey)}
 
 const staffSecurity=createStaffSecurity({db,data:DATA,fail,audit,now,passwordValid,limit});
+const previews=createCharacterPreviews({db,fail,now,audit,text,transaction,visibleCharacter,safety});
+for(const seed of previewSeeds){if(one('SELECT id FROM characters WHERE id=?',seed.characterId)&&!one('SELECT character_id FROM character_previews WHERE character_id=?',seed.characterId))previews.save(null,seed.characterId,{...seed,version:0})}
+const guestChat=createGuestChat({db,fail,now,id,text,json,limit,clientIP,production,operations,safety,publicCharacter,visibleCharacter,management,audit});
 const creative=createCreativeWorkspace({db,fail,id,now,visibleCharacter,mask:community.mask});
 const feedback=createFeedback({db,transaction,fail,id,now,audit,text,limit});
 const modelBudget=createModelBudget({db,config:operations.config,transaction,now,fail,audit});
@@ -134,6 +140,9 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
   }
   if(isWrite)verifyMutation(req,session);
   let body={};if(isWrite){if(!(req.headers['content-type']||'').startsWith('application/json'))fail(415,'JSON required');if(/^\/api\/calls\/[^/]+\/transcribe$/.test(route))authenticate(req);const raw=await readBody(req,/^\/api\/calls\/[^/]+\/transcribe$/.test(route)?2900000:['/api/admin/safety/import','/api/admin/safety/test'].includes(route)?1048576:65536);try{body=raw?JSON.parse(raw):{}}catch{fail(400,'Invalid JSON')}if(!body||Array.isArray(body)||typeof body!=='object')fail(400,'JSON object required')}
+  if(route.startsWith('/api/guest/'))return guestChat.handle(req,res,url,body);
+  if(route==='/api/character-previews'&&method==='GET')return json(res,200,{previews:previews.published(session?{id:session.user_id}:null)});
+  const previewMatch=route.match(/^\/api\/characters\/([^/]+)\/preview$/);if(previewMatch&&method==='GET')return json(res,200,{preview:previews.publicPreview(previewMatch[1],session?{id:session.user_id}:null)});
   if(route==='/api/auth/register'&&method==='POST'){
     limit(`register:${clientIP(req)}`,6);const addr=email(body.email),name=text(body.name,60),pass=password(body.password);if(body.adult!==true)fail(400,'Confirm that you are at least 18');
     if(one('SELECT id FROM users WHERE email=?',addr))fail(409,'This email is already registered');const uid=id(),digest=await passwordHash(pass);
@@ -159,7 +168,7 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
     return json(res,200,{ok:true});
   }
   if(route==='/api/admin/me'&&method==='GET'){if(!session)return json(res,200,{user:null,csrf:null});const {user}=authenticate(req);if(user.role!=='admin')fail(403,'Administrator access required');return json(res,200,{user:{...user,staff:rbac.identity(user.id)},csrf:session.csrf})}
-  if(route==='/api/me'&&method==='GET'){if(!session)return json(res,200,{user:null,csrf:null});const {user}=authenticate(req);return json(res,200,{user,csrf:session.csrf,balance:one('SELECT COALESCE(SUM(delta),0) AS value FROM ledger WHERE user_id=?',user.id).value,subscription:one('SELECT * FROM subscriptions WHERE user_id=?',user.id)||null,modelEnabled:modelConfig().enabled})}
+  if(route==='/api/me'&&method==='GET'){if(!session)return json(res,200,{user:null,csrf:null,modelEnabled:modelConfig().enabled});const {user}=authenticate(req);return json(res,200,{user,csrf:session.csrf,balance:one('SELECT COALESCE(SUM(delta),0) AS value FROM ledger WHERE user_id=?',user.id).value,subscription:one('SELECT * FROM subscriptions WHERE user_id=?',user.id)||null,modelEnabled:modelConfig().enabled})}
   if(route==='/api/pricing/actions'&&method==='GET')return json(res,200,{rules:economy.rules()});
   if(route==='/api/token-packs'&&method==='GET')return json(res,200,{plans:management.plans().filter(p=>p.kind==='tokens'),billingMode:process.env.CHECKOUT_URL?'external':process.env.ALLOW_MANUAL_SETTLEMENT==='true'?'manual':'unavailable'});
   if(route==='/api/plans'&&method==='GET')return json(res,200,{plans:management.plans(),billingMode:process.env.CHECKOUT_URL?'external':process.env.ALLOW_MANUAL_SETTLEMENT==='true'?'manual':'unavailable',recurring:false});
@@ -250,6 +259,8 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
   if(route.startsWith('/api/admin/')){
     if(user.role!=='admin')fail(403,'Administrator access required');
     const staff=rbac.authorize(user.id,method,route);user.staffRole=staff.role;user.permissions=staff.permissions;
+    if(route==='/api/admin/character-previews'&&method==='GET')return json(res,200,{previews:previews.list()});
+    const adminPreview=route.match(/^\/api\/admin\/character-previews\/([^/]+)(?:\/(review|history))?$/);if(adminPreview){if(method==='PUT'&&!adminPreview[2])return json(res,200,{preview:previews.save(user.id,adminPreview[1],body)});if(method==='POST'&&adminPreview[2]==='review'){if(!rbac.allowed(user.id,body.action==='submit'?'previews.write':'previews.review'))fail(403,'Staff permission required');return json(res,200,{preview:previews.transition(user.id,adminPreview[1],body)})}if(method==='GET'&&adminPreview[2]==='history')return json(res,200,{history:previews.history(adminPreview[1])})}
     if(route==='/api/admin/asset-library'&&method==='GET'){const file=path.join(DATA,'cardland-public/report.json');return json(res,200,{report:fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{},characters:catalog.map(c=>({id:c.id,name:c.name,gender:c.gender,style:c.style,video:!!c.video,settings:{sourceId:c.settings?.sourceId,orientation:c.settings?.orientation||'unspecified'}}))})}
     if(route==='/api/admin/call-pool'&&method==='GET')return json(res,200,digitalHuman.report());
     if(route==='/api/admin/call-pool'&&method==='PUT')return json(res,200,digitalHuman.saveConfig(user.id,body));
