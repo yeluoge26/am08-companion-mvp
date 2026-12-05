@@ -1,7 +1,16 @@
 (() => {
 'use strict';
 // Exact UI phrases only. User-authored content is explicitly marked translate="no".
-const zh = Object.fromEntries(`Character square|角色广场
+const zh = Object.fromEntries(`Character portrait and interaction|角色形象与互动
+View character gallery|查看角色图集
+Continue your story together|与你一起，续写故事
+Chat interactions|聊天互动
+Character gallery|角色图集
+Generate image|生成图片
+Image generation is not available. Save a draft without spending credits.|生图暂未开放 · 可保存草稿，不扣积分
+Sign in for video calls, billed to your credit balance.|视频通话需登录，按账户积分结算
+Digital human service is not enabled. No credits will be charged.|数字人服务暂未开启 · 不会扣费
+Character square|角色广场
 Square navigation|广场导航
 Characters|角色
 Find a companion, preview their conversations, and begin your story.|寻找合拍的角色，先读聊天片段，再开始你的故事。
