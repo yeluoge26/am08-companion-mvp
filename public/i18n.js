@@ -1,7 +1,13 @@
 (() => {
 'use strict';
 // Exact UI phrases only. User-authored content is explicitly marked translate="no".
-const zh = Object.fromEntries(`Relationship & memory|关系与记忆
+const zh = Object.fromEntries(`Character square|角色广场
+Square navigation|广场导航
+Characters|角色
+Find a companion, preview their conversations, and begin your story.|寻找合拍的角色，先读聊天片段，再开始你的故事。
+Try chatting without signing in. Five replies are free.|无需登录即可试聊，免费体验 5 次回复。
+Search characters and tags…|搜索角色与标签…
+Relationship & memory|关系与记忆
 First redemption within the selected date range; retention uses completed UTC days.|按所选日期范围内首次兑换的用户分组，以完整 UTC 日期计算留存。
 shorts|短视频
 collection|合集
