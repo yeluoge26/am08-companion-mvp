@@ -41,7 +41,7 @@ export function createDigitalHuman({db,fail,id,now,audit,limit,operations,visibl
   const conv=one('SELECT * FROM conversations WHERE id=? AND user_id=?',conversationId,user.id);if(!conv)fail(404,'Conversation not found');
   const character=visibleCharacter(conv.character_id,user);if(!operations.access(user.id).allowed)fail(402,'Free message limit reached. Redeem an invitation to continue.');
   limit('call-start:'+user.id,5,3600000);
-  const day=now().slice(0,10);if(one('SELECT COUNT(*) n FROM avatar_calls WHERE user_id=? AND created>=?',user.id,day).n>=5||one('SELECT COUNT(*) n FROM avatar_calls WHERE created>=?',day).n>=20)fail(429,'Daily digital human call limit reached');
+  const day=now().slice(0,10);if(env.DIGITAL_HUMAN_POOL_MANAGED!=='true'&&(one('SELECT COUNT(*) n FROM avatar_calls WHERE user_id=? AND created>=?',user.id,day).n>=5||one('SELECT COUNT(*) n FROM avatar_calls WHERE created>=?',day).n>=20))fail(429,'Daily digital human call limit reached');
   if(one("SELECT id FROM avatar_calls WHERE status IN ('starting','active','ending')"))fail(409,'Digital human line is busy. Please retry after the current call.');
   const image=new URL(character.image,origin);if(image.origin!==new URL(origin).origin||!image.pathname.startsWith('/assets/'))fail(400,'A local character portrait is required');
   const cid=id(),created=now(),expires=new Date(Date.now()+120000).toISOString();

@@ -1,36 +1,50 @@
-# Digital-human integration — 2026-12-04
+# Digital-human room pool — 2026-12-05
 
-Candy owns authentication, characters, conversation history, character memory, relationship prompts, message quota and input/output safety checks. The separate Xiaoya-compatible service only transcribes recordings and renders approved replies. Candy never calls its `/api/chat` or operator configuration endpoints.
+The application owns authentication, characters, conversations, memory, relationship prompts, quotas and input/output safety. Separate Xiaoya-compatible processes only transcribe microphone clips and render approved saved replies. The adapter never calls upstream chat or operator configuration endpoints.
 
-## Current behavior
+## Rooms and queue
 
-- A configured server exposes **视频通话** in a character conversation. Disabled by default.
-- Consent precedes microphone access. Press to record, then press to submit (automatic stop after 20 seconds). This is turn-based conversation, not full-duplex speech or camera understanding.
-- The optional camera is local preview only. Microphone clips go through server-side ASR. Saved, reviewed assistant messages are passed by message ID to TTS and the Vidu/TRTC renderer.
-- Only the selected character's local `/assets/` portrait is used. Browser clients receive short-lived room credentials, never renderer/operator credentials.
-- One concurrent room across this Candy instance; 120 seconds including startup, 5 attempts per user/day and 20 platform attempts/day (UTC). Failed starts count. Chat uses existing trial/membership rules; no token charge for calls yet. These caps do not provide a monetary billing ledger for ASR/TTS/Vidu.
-- Ownership, CSRF, quota, format/size validation and playback deduplication are enforced. Stop waits for pending renderer commands before releasing the slot. Failed cleanup retains the lock for retry. Idle heartbeat cleanup runs every 15 seconds.
-- Account deletion requires ending the current call. Navigation/hangup closes media tracks; server expiry covers abrupt disconnects. Call metadata and playback IDs are stored; audio is not saved by Candy. Upstream transcript retention remains a separate operational concern.
+- Two independently configured renderer processes, databases/leases and RTC channels. Each process handles one room. Stable node ordering is required; changing an occupied node fails startup.
+- A member can hold one active or queued request. FIFO queue defaults to 8 waiting users and a 60-second timeout. Slot reuse waits for confirmed renderer cleanup. Startup cancellation, failures and server restart recover persisted leases.
+- Per-user default limit: 5 attempts/day. Default platform reserved duration limit: 2,400 seconds/day; maximum call: 120 seconds including renderer startup. Limits use UTC and are configurable.
+- A shared loopback TTS proxy serializes speech generation across the two instances to avoid provider concurrency 429 responses. Original Xiaoya configuration remains unchanged and may independently compete for the same upstream TTS capacity.
 
-## Deployment
+## Credits and provider budgets
 
-Set the three `DIGITAL_HUMAN_*` variables in `.env.example` using private server configuration. `DIGITAL_HUMAN_AUTH` is an HTTP Basic authorization header, not a browser setting. Keep the renderer HTTPS endpoint restricted to live start/status/stop, transcribe, say, interrupt and health. Block operator endpoints.
+- User-approved price: **2 credits per full connected second**, 120/minute. The dialog explicitly quotes price, duration and maximum reservation before starting.
+- Reserve maximum seconds multiplied by the snapshotted unit price. Queue and startup are free. Billing starts after client media readiness is acknowledged against an active server room. Incomplete trailing seconds are free. Thinking, speech and normal reply waiting count while connected.
+- Settle once through the existing token ledger, releasing unused credits. Available balance and member monthly spending limits apply before any renderer call. Repeated stop does not double debit.
+- Stop records its cutoff before remote cleanup; cleanup delays are not charged. Missing heartbeat stops billing at the last received heartbeat. Process restart stops old rooms and uses that cutoff, never charging downtime. Durable settlement retries reuse the saved charge.
+- Readiness is a browser acknowledgment, not supplier-signed first-frame evidence. Unacknowledged rooms close after 10 seconds; missing client heartbeat closes after 15 seconds. A modified client can exploit at most the startup/readiness grace period.
+- Operator supplied supplier estimate: **USD 0.20/minute**; platform daily estimate ceiling: **USD 1,000**. The separate duration/attempt caps can stop requests sooner.
+- Before allocation, budget reserves `(requested seconds + 60 startup seconds) × estimated USD/minute / 60`. Started attempts retain this conservative estimate even when the customer was not charged. This is **not reconciled supplier billing**. Supplier invoice reconciliation, distributed workers and production load testing remain future work.
+- Payment/recharge integration remains absent. Existing invitation/admin credits can fund test calls.
 
-`scripts/setup-digital-human.py` provisions a separate loopback service on the authorized Xiaoya host, preserving the original service. It retains existing dedicated configuration on reruns. Credentials are generated into ignored `data/digital-human-access.json`. ASR credentials and TTS provider configuration remain private on that host. The dedicated service must have a working ASR key; copying an old original key is insufficient.
+## Interfaces and privacy
 
-The Candy reverse proxy must allow at least 3 MB request bodies and at least 65 seconds for `/api/calls/` and call startup; retain CSRF and origin checks. Test this before enabling production. The application CSP permits the observed official TRTC SDK, scheduling, signaling and telemetry domains. Verify remote video and audio on the actual deployment network.
+- Member APIs: conversation call start; owned call status, ready, interrupt, transcribe, approved-message speak, stop; own call history at `/api/calls` and account export.
+- Admin: `/admin/#admin/calls`; read access for superadmin/operations/finance/support; config edits for superadmin/operations. Pricing edits remain finance/superadmin. Configuration changes and settlement are audited.
+- Camera stays on device. Audio clips go to server-side ASR and are not saved by this application. Upstream retention is a separate operational concern. TRTC credentials are short-lived and returned only to the owning member; provider keys stay server-side.
+- Current renderer uses same-origin public `/assets/` portraits. Restricted private-media portraits are not enabled for renderer fetch. Age approval does not grant a public-media bypass.
+- Calls use existing text-chat access and safety rules. This is turn-based recording/reply playback, not full-duplex conversation or video understanding.
 
-Rollback: set `DIGITAL_HUMAN_ENABLED=false`, end the dedicated renderer room, and restart Candy. Existing text chat remains available. Stop the dedicated renderer service if it is no longer needed.
+## Deployment and rollback
 
-## Verification and limitations
+- `scripts/setup-call-pool.py`: provisions the second independent renderer and shared TTS queue on the authorized renderer host. Keeps original upstream service unchanged.
+- `scripts/configure-production-call-pool.py`: configures private `DIGITAL_HUMAN_NODES` and a 3 MB body limit for `/api/calls/`, preserving original environment/proxy backups. URLs/auth headers are never returned by admin reports.
+- Deploy committed code using `scripts/update-production.py`, then enable `call_second` pricing and pool configuration through authenticated admin APIs. Existing production database and assets remain preserved.
+- Disable the pool in the backend to end/settle current requests. Before rolling back to code without pool support, confirm no occupied slots or held call credits remain. Then restore the prior release; keep new tables for audit.
 
-- 124 automated tests passed, including ownership, approved-reply-only playback, concurrent startup cancellation, failed stop locking and in-flight speech/hangup ordering.
-- Mobile Chromium displayed real TRTC video at 882×1188; playback time advanced. Synthetic microphone tracks were released on hangup and failed join.
-- Synthetic WAV speech passed through real ASR, Candy's mock-streaming chat, persisted messages, real TTS and Vidu. Renderer statistics confirmed 92,640 audio bytes / 1.93 seconds sent. A separate live-model text smoke test also passed and recalled the transcribed name. This does not claim a human listening test or a real-model voice conversation.
-- Fixed a rapid-click recording race that submitted twice and caused a TTS 429. UI prevents overlapping recording startup and reports renderer speech failures without exposing private provider errors.
-- Physical iOS/Android permission, Bluetooth, autoplay and network handover tests remain outstanding. No claim of production-scale concurrency, voice-clone rights or commercial readiness.
-- At verification time am08.one health returned 200, but the previously configured deployment host's SSH endpoint timed out from both local and Xiaoya networks. This release was **not deployed to am08.one**; production activation is pending reachable SSH and reverse-proxy checks.
+## Validation
 
-## Upstream boundaries
+- Automated tests cover distinct rooms, cross-user denial, FIFO advancement, cancellation while initializing, queue/heartbeat timeout, revocation, exact whole-second debit, idempotent settlement, restart recovery, unknown costs, monetary budget and monthly limits. RBAC tests cover pool read/write routes.
+- Two real Vidu/TRTC rooms were allocated through the local QA application using a card.land portrait. Room IDs differed, third user queued, cross-user stop returned 404, and stopping one room left the other active. Queued cancellation charged zero; two connected API-readiness fixtures settled 12 and 8 credits without duplicate debit.
+- Two concurrent real requests through the serialized TTS proxy both returned audio successfully.
+- Mobile Chromium at 390 × 844 verified the dialog price/consent, queue-to-connected flow, readiness before recording, hangup receipt and released microphone tracks with controlled RTC/media fixtures. Real two-room API acceptance does not claim physical phone playback/voice quality verification.
+- Physical iOS/Android microphone permissions, Bluetooth, autoplay, network handover and production-scale load testing remain outstanding.
 
-The separately installed renderer comes from [cyber-xiaoya-live](https://github.com/cyber-xiaoya/cyber-xiaoya-live). Its source carries AGPL-3.0 and its `NOTICE` excludes specified media, voice, persona and brand assets. This repository contains the original Candy adapter and UI, not a copy of those assets or upstream source. The dedicated installation retains upstream LICENSE/NOTICE. Do not treat source licensing as permission to redistribute excluded assets; review applicable source-availability obligations before wider release.
+## Asset and upstream boundaries
+
+The user requires replacing all original Candy.ai imagery with commercially authorized card.land assets. See [asset migration](ASSET-MIGRATION.md). Thirty private previews are available; **full-site old-asset replacement is not complete**.
+
+The separately installed renderer is based on cyber-xiaoya-live, whose source carries AGPL-3.0 and whose NOTICE excludes specified media, voices, personas and brand assets. This repository contains the original adapter/UI, not upstream assets or source. Dedicated installations retain upstream LICENSE/NOTICE. Source licensing is not a grant for excluded assets; applicable source-availability obligations still need review before wider distribution.
