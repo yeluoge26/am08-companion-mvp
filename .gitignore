@@ -17,3 +17,7 @@ __pycache__/
 *.zip
 *.tar.gz
 .playwright-mcp/
+
+# Third-party runtime media is private deployment data, not redistributable code.
+/public/assets/*
+!/public/assets/demo/

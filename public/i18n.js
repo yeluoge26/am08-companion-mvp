@@ -298,7 +298,7 @@ Are the videos stored locally?|视频保存在本地吗？
 Yes. The included public preview videos, images, icons and fonts are served from the local asset directory.|是的，包含的公开预览视频、图片、图标和字体均从本地素材目录加载。
 Will selecting a plan charge me?|选择套餐会扣款吗？
 No payment is collected by this MVP itself. An order remains pending until an operator confirms settlement or a configured billing adapter sends a verified event.|此 MVP 本身不收款。订单保持待支付状态，直到管理员确认结算或支付适配器发送已验证的通知。
-Is this the original Candy AI website?|这是 Candy AI 官方网站吗？
+Is this the original AM08 website?|这是 AM08 官方网站吗？
 No. This is a non-commercial replica and MVP implementation. It is not operated by the source website.|不是。这是非商用复刻与 MVP，由独立部署者运行。
 Save MP4|保存 MP4
 YOUR CHARACTER|你的角色
@@ -449,7 +449,7 @@ order.manually-settled|人工确认结算
 password.changed|修改密码
 password.reset|重置密码
 Independent non-commercial implementation|独立非商用实现
-This installation is a replica for authorized non-commercial use. It is not the original Candy AI service. Source-site names and media remain the property of their respective owners.|此部署用于已授权的非商用复刻，并非原始 Candy AI 服务。原站名称及媒体素材归各自权利人所有。
+This installation is a replica for authorized non-commercial use. It is not the original AM08 service. Source-site names and media remain the property of their respective owners.|此部署用于已授权的非商用复刻，并非原始 AM08 服务。原站名称及媒体素材归各自权利人所有。
 Accounts and data|账号与数据
 On the MVP server, account details, password hashes, sessions, characters, messages, favorites, orders and audit records are stored in a local SQLite database. Passwords are salted and hashed; they are not stored in plain text. On the static preview, demo data is stored in your browser only.|MVP 将账号资料、密码哈希、登录会话、角色、消息、收藏、订单与审计记录保存在本地 SQLite 数据库中。密码经过加盐哈希处理，不以明文保存。静态预览的演示数据仅保存在浏览器内。
 AI and billing|AI 与计费
@@ -811,7 +811,7 @@ function apply(root=document.body){
  }
  for(const el of root.querySelectorAll('[data-locale-money]'))el.textContent=new Intl.NumberFormat(language,{style:'currency',currency:el.dataset.currency||'USD'}).format(Number(el.dataset.localeMoney)/(10**new Intl.NumberFormat('en',{style:'currency',currency:el.dataset.currency||'USD'}).resolvedOptions().maximumFractionDigits));
  document.documentElement.lang=language;
- document.title=document.body.classList.contains('admin-app')?(language==='zh-CN'?'AM08 — 运营后台':'AM08 — Administration'):(language==='zh-CN'?'Candy AI — AI 伙伴':'Candy AI — Companion');
+ document.title=document.body.classList.contains('admin-app')?(language==='zh-CN'?'AM08 — 运营后台':'AM08 — Administration'):(language==='zh-CN'?'AM08 — AI 伙伴':'AM08 — Companion');
  const select=document.getElementById('language-select');if(select)select.value=language;
 }
 const observer=new MutationObserver(()=>{observer.disconnect();apply();observe()});

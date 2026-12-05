@@ -8,7 +8,7 @@ archive = root / 'data' / 'code-update.tar.gz'
 # Package a committed revision, never unrelated local work or private runtime files.
 revision=subprocess.check_output(['git','rev-parse',os.environ.get('DEPLOY_REVISION','HEAD')+'^{commit}'],cwd=root,text=True).strip()
 names=subprocess.check_output(['git','ls-tree','-r','--name-only',revision],cwd=root,text=True).splitlines()
-names=[n for n in names if ('/' not in n and n.endswith('.mjs')) or n in ['package.json','scripts/operator.mjs','scripts/health-check.mjs','scripts/apply-character-prompts.mjs','character-personas.json'] or (n.startswith('public/') and n.count('/')==1)]
+names=[n for n in names if ('/' not in n and n.endswith('.mjs')) or n in ['package.json','scripts/operator.mjs','scripts/health-check.mjs','scripts/apply-character-prompts.mjs','character-personas.json'] or (n.startswith('public/') and n.count('/')==1) or n.startswith('public/assets/demo/')]
 manifest={'commit':revision,'files':{}}
 with tarfile.open(archive, 'w:gz') as tar:
     for name in names:

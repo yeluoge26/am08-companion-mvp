@@ -6,6 +6,7 @@ export const STAFF_ROLES={
  support:['calls.read','feedback.read','feedback.write','users.read','users.sessions','orders.read','orders.note','orders.cancel']
 };
 const ROUTES=[
+ ['GET',/^\/api\/admin\/asset-library$/,'imports.read'],
  ['GET',/^\/api\/admin\/call-pool$/,'calls.read'],['PUT',/^\/api\/admin\/call-pool$/,'config.write'],
  ['GET',/^\/api\/admin\/character-imports$/,'imports.read'],['PATCH',/^\/api\/admin\/character-imports\/[^/]+$/,'imports.review'],
  ['GET',/^\/api\/admin\/age-access$/,'age.read'],['PATCH',/^\/api\/admin\/age-access\/[^/]+$/,'age.review'],
