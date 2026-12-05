@@ -69,3 +69,12 @@ test('queue and heartbeat timeouts release credits or stop at last heartbeat',as
  f.db.prepare('UPDATE call_requests SET created=? WHERE id=?').run(new Date(Date.now()-61000).toISOString(),c.id);await f.pool.maintenance();assert.equal(f.economy.balance('c').held,0);assert.equal(f.economy.balance('c').balance,1000);
  await f.pool.action({id:'a'},a.id,'ready');f.db.prepare('UPDATE call_requests SET ready_at=?,last_seen=? WHERE id=?').run(new Date(Date.now()-22000).toISOString(),new Date(Date.now()-17000).toISOString(),a.id);await f.pool.maintenance();assert.equal(f.economy.balance('a').balance,990);assert.equal(f.state[0].active,false);
 });
+
+
+test('media-ready timestamp is stable for billing display and cannot be read by another user',async t=>{
+ const f=fixture(t);const a=await f.start('a');await f.active('a',a.id);
+ const ready=await f.pool.action({id:'a'},a.id,'ready');assert.ok(ready.readyAt);assert.equal(ready.readyAt,f.db.prepare('SELECT ready_at FROM call_requests WHERE id=?').get(a.id).ready_at);
+ assert.equal((await f.pool.action({id:'a'},a.id,'ready')).readyAt,ready.readyAt);
+ await assert.rejects(f.pool.action({id:'b'},a.id,'status'),e=>e.status===404);
+ await f.pool.action({id:'a'},a.id,'stop');
+});

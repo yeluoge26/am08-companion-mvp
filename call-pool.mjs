@@ -40,7 +40,7 @@ export function createCallPool(deps){
  }
  function owned(uid,cid){const c=one('SELECT * FROM call_requests WHERE id=? AND user_id=?',cid,uid);if(!c)fail(404,'Call not found');return c}
  const terminal=c=>['ended','failed','cancelled'].includes(c.status);
- function view(c){const position=c.status==='queued'?one("SELECT COUNT(*) n FROM call_requests WHERE status='queued' AND rowid<=(SELECT rowid FROM call_requests WHERE id=?)",c.id).n:0;let rtc;if(c.status==='active'&&c.engine_id){const e=one(`SELECT rtc FROM ${nodes[c.node_id].table} WHERE id=?`,c.engine_id);rtc=e?.rtc?JSON.parse(e.rtc):undefined}return {id:c.id,status:c.status,active:c.status==='active',queuePosition:position,expires:c.expires,rtc,pricePerSecond:c.price,reserved:c.seconds*c.price,charged:c.charged,maxSeconds:c.seconds,ready:!!c.ready_at,cameraUploaded:false}}
+ function view(c){const position=c.status==='queued'?one("SELECT COUNT(*) n FROM call_requests WHERE status='queued' AND rowid<=(SELECT rowid FROM call_requests WHERE id=?)",c.id).n:0;let rtc;if(c.status==='active'&&c.engine_id){const e=one(`SELECT rtc FROM ${nodes[c.node_id].table} WHERE id=?`,c.engine_id);rtc=e?.rtc?JSON.parse(e.rtc):undefined}return {id:c.id,status:c.status,active:c.status==='active',queuePosition:position,expires:c.expires,rtc,pricePerSecond:c.price,reserved:c.seconds*c.price,charged:c.charged,maxSeconds:c.seconds,ready:!!c.ready_at,readyAt:c.ready_at,cameraUploaded:false}}
  function finish(c,status='ended',reason='hangup'){
   if(terminal(c))return view(c);
   const end=Math.min(Date.parse(c.stop_at)||Date.now(),reason==='heartbeat_lost'||reason==='server_restart'?Date.parse(c.last_seen):Date.now(),Date.parse(c.expires)||Date.now());
