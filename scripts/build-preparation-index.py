@@ -19,6 +19,8 @@ for row in csv.DictReader((DATA / 'cardland-user-export/directory-review.csv').o
     record = read(f'cardland-library/records/{cid}.json')
     persona = read(f'cardland-library/personas/{cid}.json')
     check = read(f'cardland-preparation/checks/{cid}.json')
+    recheck = read(f'cardland-recheck/text/{cid}.json')
+    portrait_review = read(f'cardland-recheck/portraits/{cid}.json')
     existing = published.get(cid)
     source = (record or {}).get('sourceRecord', {})
     gender = existing['gender'] if existing else source.get('gender') or 'unspecified'
@@ -31,6 +33,8 @@ for row in csv.DictReader((DATA / 'cardland-user-export/directory-review.csv').o
     media = [{k: a.get(k) for k in ['field','path','bytes','sha256']} for a in (record or {}).get('assets', []) if a.get('status') == 'downloaded' and a.get('path')]
     pending = [{k:a.get(k) for k in ['field','status','reason','error']} for a in (record or {}).get('assets', []) if a.get('status') != 'downloaded']
     content = audits.get(cid) or ({'classification':check.get('category','uncertain'),'rationale':check.get('reason','待人工审核'),'evidence':check.get('evidence',[])} if check else {'classification':'unreviewed','rationale':'尚未完成独立内容核验，源站标签不是证据。'})
+    if recheck:
+        content = {'classification':recheck.get('category','uncertain'),'rationale':recheck.get('reason','待人工审核'),'evidence':recheck.get('evidence',[]),'method':recheck.get('method'),'capturedUtc':recheck.get('capturedUtc')}
     entries.append({'sourceId':cid,'name':row['name'],'sourceR18':row['source_r18']=='True',
                     'metadataState':'archived' if record else 'directory_only',
                     'promptState':'draft' if persona else 'missing',
@@ -40,7 +44,7 @@ for row in csv.DictReader((DATA / 'cardland-user-export/directory-review.csv').o
                     'gender':gender,'orientation':orientation,
                     'style':existing['style'] if existing else (record or {}).get('review',{}).get('style','Other'),
                     'persona':persona,'sourceSummary':existing['description'] if existing else source.get('summary',''),
-                    'contentReview':content})
+                    'contentReview':content,'portraitReview':portrait_review})
 out = DATA / 'cardland-preparation/index.json'
 out.parent.mkdir(exist_ok=True)
 temp = out.with_suffix('.tmp')

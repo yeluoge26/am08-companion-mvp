@@ -1,6 +1,6 @@
 import {randomBytes,createHash} from 'node:crypto';
 import {modelConfig,generateReply} from './openai.mjs';
-export function createGuestChat({db,fail,now,id,text,json,limit,clientIP,production,operations,safety,publicCharacter,visibleCharacter,management,audit}){
+export function createGuestChat({db,fail,now,id,text,json,limit,clientIP,production,operations,safety,publicCharacter,visibleCharacter,management,audit,imageScenes}){
  db.exec(`CREATE TABLE IF NOT EXISTS guest_sessions(id TEXT PRIMARY KEY,token TEXT UNIQUE NOT NULL,csrf TEXT NOT NULL,expires INTEGER NOT NULL,used INTEGER NOT NULL DEFAULT 0,created TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS guest_messages(id TEXT PRIMARY KEY,guest_id TEXT NOT NULL REFERENCES guest_sessions(id) ON DELETE CASCADE,character_id TEXT NOT NULL REFERENCES characters(id) ON DELETE CASCADE,role TEXT NOT NULL,content TEXT NOT NULL,created TEXT NOT NULL);
  CREATE TABLE IF NOT EXISTS guest_runs(id TEXT PRIMARY KEY,guest_id TEXT NOT NULL REFERENCES guest_sessions(id) ON DELETE CASCADE,character_id TEXT NOT NULL,request_key TEXT NOT NULL,content TEXT NOT NULL,status TEXT NOT NULL,message_id TEXT,assistant_id TEXT,error TEXT,created TEXT NOT NULL,UNIQUE(guest_id,request_key));
@@ -18,6 +18,7 @@ export function createGuestChat({db,fail,now,id,text,json,limit,clientIP,product
   }
   if(route==='/api/guest/conversations'&&method==='GET')return json(res,200,{conversations:g?all('SELECT character_id,MAX(created) updated,COUNT(*) message_count FROM guest_messages WHERE guest_id=? GROUP BY character_id ORDER BY updated DESC',g.id).flatMap(r=>{try{const c=publicCharacter(visible(r.character_id));const last=one('SELECT content FROM guest_messages WHERE guest_id=? AND character_id=? ORDER BY rowid DESC LIMIT 1',g.id,r.character_id);return [{...r,name:c.name,image:c.image,lastMessage:last?.content||''}]}catch(e){if([403,404].includes(e.status))return [];throw e}}):[],access:g?access(g):{limit:5,used:0,remaining:5,allowed:true,guest:true}});
   if(!g)fail(401,'Start a guest session first');if(method!=='GET'&&req.headers['x-guest-csrf']!==g.csrf)fail(403,'Invalid guest CSRF token');
+  const sceneMatch=route.match(/^\/api\/guest\/characters\/([^/]+)\/scene$/);if(sceneMatch&&method==='POST')return json(res,200,{scene:await imageScenes.compose({guestId:g.id,characterId:sceneMatch[1]})});
   const match=route.match(/^\/api\/guest\/characters\/([^/]+)(\/messages)?$/);if(!match)fail(404,'Not found');const cid=match[1],raw=visible(cid);
   if(method==='GET'&&!match[2])return json(res,200,{character:publicCharacter(raw),messages:all('SELECT id,role,content,created FROM guest_messages WHERE guest_id=? AND character_id=? ORDER BY rowid',g.id,cid),access:access(g)});
   if(method==='DELETE'&&!match[2]){if(one("SELECT id FROM guest_runs WHERE guest_id=? AND character_id=? AND status='pending'",g.id,cid))fail(409,'Reply is pending');run('DELETE FROM guest_messages WHERE guest_id=? AND character_id=?',g.id,cid);run("UPDATE guest_runs SET content='',message_id=NULL,assistant_id=NULL WHERE guest_id=? AND character_id=?",g.id,cid);return json(res,200,{ok:true,access:access(g)})}

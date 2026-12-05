@@ -10,7 +10,8 @@ import {createAgeAccess} from './age-access.mjs';
 import http from 'node:http';
 import {createCallPool} from './call-pool.mjs';
 import {createModelBudget} from './model-budget.mjs';
-import {setProviderBudget} from './ai-provider.mjs';
+import {setProviderBudget,generateScene} from './ai-provider.mjs';
+import {createImageScenes} from './image-scenes.mjs';
 import {createStaffSecurity} from './staff-security.mjs';
 import {createFeedback} from './feedback.mjs';
 import {clientIP} from './client-ip.mjs';
@@ -116,7 +117,8 @@ function grantOrder(order,eventKey){return management.grant(order,eventKey)}
 const staffSecurity=createStaffSecurity({db,data:DATA,fail,audit,now,passwordValid,limit});
 const previews=createCharacterPreviews({db,fail,now,audit,text,transaction,visibleCharacter,safety});
 for(const seed of previewSeeds){if(one('SELECT id FROM characters WHERE id=?',seed.characterId)&&!one('SELECT character_id FROM character_previews WHERE character_id=?',seed.characterId))previews.save(null,seed.characterId,{...seed,version:0})}
-const guestChat=createGuestChat({db,fail,now,id,text,json,limit,clientIP,production,operations,safety,publicCharacter,visibleCharacter,management,audit});
+const imageScenes=createImageScenes({db,fail,visibleCharacter,mask:community.mask,personaPrompt:management.personaPrompt,generate:generateScene,config:operations.config,safety,limit});
+const guestChat=createGuestChat({db,fail,now,id,text,json,limit,clientIP,production,operations,safety,publicCharacter,visibleCharacter,management,audit,imageScenes});
 const comments=createCharacterComments({db,fail,id,now,text,audit,visibleCharacter,safety,community,limit,transaction});
 const creative=createCreativeWorkspace({db,fail,id,now,visibleCharacter,mask:community.mask});
 const feedback=createFeedback({db,transaction,fail,id,now,audit,text,limit});
@@ -192,6 +194,7 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
   const callAction=route.match(/^\/api\/calls\/([^/]+)\/(status|stop|interrupt|speak|transcribe|ready)$/);
   if(callAction&&method===(callAction[2]==='status'?'GET':'POST'))return json(res,200,await digitalHuman.action(user,callAction[1],callAction[2],body));
   if(route==='/api/calls'&&method==='GET')return json(res,200,{calls:all('SELECT id,status,created,finished,seconds,price,charged,reason FROM call_requests WHERE user_id=? ORDER BY rowid DESC LIMIT 50',user.id)});
+  if(route==='/api/image-scenes'&&method==='POST')return json(res,200,{scene:await imageScenes.compose({uid:user.id,characterId:body.characterId,conversationId:body.conversationId})});
   if(route==='/api/image-drafts'){if(method==='GET')return json(res,200,{drafts:creative.drafts(user.id),providerAvailable:false});if(method==='POST')return json(res,201,{draft:creative.saveDraft(user.id,body)})}
   const draftMatch=route.match(/^\/api\/image-drafts\/([^/]+)$/);if(draftMatch){if(method==='PATCH')return json(res,200,{draft:creative.saveDraft(user.id,body,draftMatch[1])});if(method==='DELETE')return json(res,200,creative.cancel(user.id,draftMatch[1]))}
   if(route==='/api/snippets'){if(method==='GET')return json(res,200,{snippets:creative.snippets(user.id)});if(method==='POST')return json(res,201,{snippet:creative.saveSnippet(user.id,body)})}

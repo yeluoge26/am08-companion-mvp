@@ -17,6 +17,10 @@ test('private catalog staging preserves human reviews and never publishes source
  const deps={db,data,fail:(status,message)=>{throw Object.assign(Error(message),{status})},text:x=>{if(!x?.trim())throw Error('Note required');return x},now:()=>new Date().toISOString(),audit(){},transaction:f=>f()};
  let api=createCatalogPreparation(deps);const url=new URL('http://local/?q=Pending');
  const row=api.list(url).rows[0];assert.equal(row.review.status,'pending_review');assert.equal(row.sourceR18,true);
+ assert.equal(api.list(new URL('http://local/?scope=content')).total,1);
+ assert.equal(api.list(new URL('http://local/?scope=published')).total,0);
+ const evidence=api.list(new URL('http://local/?export=evidence')).entries;
+ assert.equal(evidence[0].sourceId,'test-1');assert.equal(evidence[0].sourceR18,true);assert.equal(evidence[0].published,false);assert.equal('persona' in evidence[0],false);
  assert.throws(()=>api.review('staff','test-1',{status:'published',note:'test',version:1}),e=>e.status===400);
  api.review('staff','test-1',{status:'needs_materials',note:'No independent evidence yet',version:1});
  api=createCatalogPreparation(deps);assert.equal(api.list(url).rows[0].review.status,'needs_materials');

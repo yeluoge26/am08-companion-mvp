@@ -33,13 +33,13 @@ claiming proof. This is triage only, not human approval. Avoid sensitive detail 
 the reason; precise quotations are used privately for offset verification only.'''
 
 
-def process(row):
+def process(row, force_review=False):
     cid = row['id']
     record = sync.OUT / 'records' / (cid + '.json')
     check = OUT / (cid + '.json')
     if record.exists():
         return {'id': cid, 'state': 'existing_archive'}
-    if check.exists():
+    if check.exists() and not force_review:
         return json.loads(check.read_text(encoding='utf-8'))
     result = {'id': cid, 'name': row['name'], 'sourceR18': row['source_r18'] == 'True', 'capturedUtc': time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}
     try:

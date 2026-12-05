@@ -55,6 +55,16 @@ Subsequent explicit publication request on 2026-12-05: 491 completed entries wit
 
 Explicit publication tooling: `python scripts/build-prepared-release.py` stages a separate manifest; `python scripts/publish-prepared-release.py` previews counts, and `--apply` publishes the staged batch. It verifies the previous live manifest, source asset hashes, newly introduced IDs, published persona fields and server health. Never invoke publication merely to refresh private preparation.
 
+## Evidence recheck and contextual image drafts (2026-12-05)
+
+The next pass independently rechecked all 225 outstanding portraits and all 624 text holds. It recovered 60 original portraits and 8 text records. Five newly archived records also needed portrait rechecks; two of those passed. This produces 65 additional publication candidates (57 carry a source R18 flag), with a target catalogue of 806. The remaining 168 archived records lack a usable portrait and 616 text records remain held. Text triage outcomes: 544 explicit-sexual, 48 sexual-coercion, 4 sexualized-minor, 20 uncertain, 8 non-explicit. These are automated evidence-based review results, not blanket judgments inferred from R18. Exact text anchors are verified against source fields and stored as offsets/hashes; portrait records include neutral observable-region explanations. No graphic quotations or unreviewed sexual media are published.
+
+The private preparation page supports text/portrait hold filters and authenticated evidence export. Private review results remain outside public GitHub. Latest review results take precedence over historical triage while staff notes are preserved.
+
+Chat now places gallery, contextual image drafting and an accessible video-call icon above the conversation. Desktop has a character-information sidebar; mobile uses a toggle. Image drafting reads only the current member conversation (or the same guest/character messages), masks removed content and uses the existing text model to propose a scene. Custom descriptions are optional. It neither calls an image service nor changes credits, free-chat quota or relationship XP. Model costs remain subject to platform/user budget limits. The image generation action remains disabled.
+
+Validation: 157 application tests plus four publication-builder tests; real local guest scene used the supplied rainy Chang'an teahouse and celadon cup context without decrementing quota; member scene saved as a private draft. Desktop three-column layout and 390px mobile info/dialog interactions were checked. Physical mobile keyboard testing is not implied by viewport checks.
+
 ```powershell
 python scripts/prepare-cardland-pending.py --workers 6
 python scripts/refine-cardland-library.py --workers 8

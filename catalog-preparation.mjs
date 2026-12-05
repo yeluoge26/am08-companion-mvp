@@ -14,7 +14,9 @@ export function createCatalogPreparation({db,data,fail,text,now,audit,transactio
  reload();
  const unpack=r=>({...JSON.parse(r.payload),review:{status:r.status,note:r.note,version:r.version,updated:r.updated}});
  function list(url){reload();const page=Math.max(1,Math.min(10000,Number(url.searchParams.get('page'))||1)),q=(url.searchParams.get('q')||'').slice(0,120),status=url.searchParams.get('status')||'';
-  const where="WHERE (?='' OR status=?) AND (source_id LIKE ? OR json_extract(payload,'$.name') LIKE ?)",args=[status,status,'%'+q+'%','%'+q+'%'];
+  if(url.searchParams.get('export')==='evidence')return {entries:db.prepare('SELECT * FROM catalog_preparation ORDER BY source_id').all().map(unpack).map(c=>({sourceId:c.sourceId,name:c.name,published:!!c.publishedCharacterId,sourceR18:c.sourceR18,contentReview:c.contentReview,portraitReview:c.portraitReview,mediaPending:c.mediaPending,review:c.review}))};
+  const scopes={content:"json_extract(payload,'$.metadataState')='directory_only'",portrait:"json_extract(payload,'$.metadataState')='archived' AND json_extract(payload,'$.publishedCharacterId') IS NULL AND NOT EXISTS(SELECT 1 FROM json_each(json_extract(payload,'$.media')) m WHERE json_extract(m.value,'$.field')='avatar_url')",published:"json_extract(payload,'$.publishedCharacterId') IS NOT NULL"};
+  const where="WHERE (?='' OR status=?) AND (source_id LIKE ? OR json_extract(payload,'$.name') LIKE ?) AND ("+(scopes[url.searchParams.get('scope')]||'1=1')+")",args=[status,status,'%'+q+'%','%'+q+'%'];
   const total=db.prepare('SELECT COUNT(*) n FROM catalog_preparation '+where).get(...args).n;
   const rows=db.prepare('SELECT * FROM catalog_preparation '+where+' ORDER BY source_id LIMIT 20 OFFSET ?').all(...args,(page-1)*20).map(unpack);
   const counts=db.prepare("SELECT COUNT(*) total,SUM(json_extract(payload,'$.metadataState')='archived') archived,SUM(json_extract(payload,'$.promptState')='draft') drafts,SUM(json_extract(payload,'$.publishedCharacterId') IS NOT NULL) published FROM catalog_preparation").get();
