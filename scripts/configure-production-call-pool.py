@@ -14,7 +14,7 @@ if not backup.exists():backup.write_text(before);backup.chmod(0o600)
 lines=[line for line in before.splitlines() if not line.startswith('DIGITAL_HUMAN_NODES=')]
 lines.append('DIGITAL_HUMAN_NODES='+repr(json.dumps(NODE_DEFINITIONS)))
 p.write_text('\n'.join(lines)+'\n');p.chmod(0o600)
-site=Path('/etc/nginx/sites-available/am08.one');s=site.read_text()
+site=Path('/etc/nginx/sites-available/am08.one');s=site.read_text();site_before=s
 if not site.with_suffix('.before-call-pool').exists():site.with_suffix('.before-call-pool').write_text(s)
 location='''+repr('''
  location ^~ /api/calls/ {
@@ -29,9 +29,13 @@ location='''+repr('''
 ''')+r'''
 if 'location ^~ /api/calls/' not in s:
  pos=s.find('location /');assert pos>=0
- site.write_text(s[:pos]+location+s[pos:])
+ s=s[:pos]+location+s[pos:]
+if 'location ^~ /api/voice-calls/' not in s:
+ pos=s.find('location /');assert pos>=0
+ s=s[:pos]+location.replace('/api/calls/','/api/voice-calls/')+s[pos:]
+site.write_text(s)
 try:subprocess.run(['nginx','-t'],check=True)
-except:site.write_text(s);p.write_text(before);raise
+except:site.write_text(site_before);p.write_text(before);raise
 subprocess.run(['systemctl','reload','nginx'],check=True)
 print('Private nodes configured; call upload limit 3 MB; restart with committed release')
 '''
