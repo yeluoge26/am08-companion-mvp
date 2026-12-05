@@ -1,6 +1,6 @@
 # Catalog, entry gate and chat audit — 2026-12-05
 
-## Directory counts (public API snapshot 2026-12-05T05:28:39Z)
+## Initial directory counts (public API snapshot 2026-12-05T05:28:39Z)
 
 | Measure | Count |
 | --- | ---: |
@@ -17,7 +17,7 @@ The earlier inventory contained 1,485 IDs. It excluded 1,163 by source flag alon
 
 ## Persona, relationship and RPG status
 
-Production has 250 Card Land roles, all with prompt, structured persona fields and greeting. Staff workflow states are 29 refined and 221 draft. Preview approval and persona approval are separate workflows. The other 8 archived records do not have completed persona files. Automated generation/review is not equivalent to full editorial refinement or individual live chat verification.
+Production has 250 Card Land roles, all with prompt, structured persona fields and greeting. Staff workflow states are 29 refined and 221 draft. Preview approval and persona approval are separate workflows. The other 8 initial archived records now have private persona drafts; this does not approve their portraits or publish them. Automated generation/review is not equivalent to full editorial refinement or individual live chat verification.
 
 Relationships are enabled for member conversations: 5 levels at 0/50/150/350/700 XP, 10 XP per successful reply, daily cap 50. Character-specific relationship state, level tone hints, anniversaries and relationship cards are wired into member chat. Guest trials do not build permanent relationship progression. RPG is narrative roleplay via persona only; there is no independent inventory, quest, combat, dice or persistent game-state engine.
 
@@ -44,3 +44,23 @@ python scripts/cardland-audit-download.py --export-reviewed --download-reviewed
 ```
 
 Default output: `data/cardland-user-export`. The first command writes IDs, names, source flags and blank evidence-review columns, not unreviewed descriptions or media. The second exports the locally available reviewed catalog/personas and downloads only its approved non-explicit media manifest. It verifies SHA-256 hashes and rejects changed upstream files. Existing private manifest files are required and are deliberately not in public GitHub. `--limit 1` provides a small real-download smoke test; `--out` changes the output directory. No publishing or model API use occurs.
+
+## Continuing private preparation
+
+All 1,590 directory entries are staged separately from public characters at `/admin/#admin/preparation`. The initial counts above are historical, not a live completion claim. Current counts come from the preparation API and private integrity report.
+
+After the 2026-12-05 preparation pass: 966 private source records and 966 persona drafts, 742 roles with saved media, 991 asset integrity checks passed, and 624 directory entries awaiting content review. All 1,590 entries completed the preparation triage pass with no unresolved technical request failures. This is not a full-media-completion claim: 322 temporal-review tasks, 230 visual-review tasks and 13 older media-review holds remain. Public roles remain 250. No exact duplicate background, personality, speech or greeting fields were found; human editorial review is still required.
+
+```powershell
+python scripts/prepare-cardland-pending.py --workers 6
+python scripts/refine-cardland-library.py --workers 8
+python scripts/audit-cardland-preparation.py
+python scripts/build-preparation-index.py
+python scripts/upload-preparation.py
+```
+
+Preparation and persona generation use the configured model API. Upload requires `DEPLOY_SSH_PASSWORD` in the environment. Source flags alone never establish explicit content. Ordinary companion/story material is prepared independently; uncertain or explicit content retains human-review metadata. Audio/video needing temporal review remain separate pending tasks. No command above publishes a character.
+
+The integrity report checks saved asset hashes/sizes, persona fields, five relationship-level hints and exact duplicate text. It does not certify semantic uniqueness, editorial approval or live-chat quality. Existing persona files are preserved; later refinement needs an explicit editorial change rather than regeneration over operator work.
+
+Private assets and indexes live on `/data/candy-mvp/materials` in production. Incremental upload backs up changed source records, checks for concurrent changes and preserves staff review notes. Changed preparation data resets previously ready items to pending review. Private preview routes require staff import permission; anonymous requests return 401.
