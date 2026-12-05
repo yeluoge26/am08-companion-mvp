@@ -29,10 +29,11 @@ for seed in seeds:
 count=0
 for seed in seeds:
     row=rows[seed['characterId']];route='/api/admin/character-previews/'+seed['characterId']+'/review'
-    if row['status']=='draft':row=api('POST',route,{'action':'submit','version':row['version'],'reason':'首批详情页示例：逐条核对角色语气；独立编写，不引用用户私聊。'})['preview']
+    if row['status']=='draft':row=api('POST',route,{'action':'submit','version':row['version'],'reason':'角色详情页示例：逐条核对角色语气；独立编写，不引用用户私聊。'})['preview']
     if row['status']=='pending':row=api('POST',route,{'action':'publish','version':row['version'],'reason':'已审阅本批非露骨示例、角色一致性与功能表述；通过当前输入输出规则检查。'})['preview']
     if row['status']!='published':raise RuntimeError('Publication failed')
     public=requests.get(args.base+'/api/characters/'+seed['characterId']+'/preview',timeout=30)
     if not public.ok or public.json().get('preview',{}).get('turns')!=seed['turns']:raise RuntimeError('Public verification failed: '+seed['name'])
     count+=1
-print(json.dumps({'publishedAndVerified':count,'sampleReplacement':'Unpublished prehistoric sample retained privately; Wen Jing added to the public batch'},ensure_ascii=False))
+    if count%25==0:print(f"Published and verified {count}/{len(seeds)}",flush=True)
+print(json.dumps({'publishedAndVerified':count,'source':'Reviewed examples for the current published character catalog'},ensure_ascii=False))

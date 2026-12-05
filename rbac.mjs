@@ -1,11 +1,12 @@
 export const STAFF_ROLES={
  superadmin:['*'],
- operations:['previews.read','previews.write','calls.read','imports.read','imports.review','content.read','feedback.read','feedback.write','invites.read','invites.write','safety.read','safety.write','metrics.read','users.read','users.write','users.sessions','characters.read','characters.write','plans.read','pricing.read','growth.read','growth.write','config.read','config.write'],
- reviewer:['previews.read','previews.review','imports.read','imports.review','age.read','age.review','content.read','content.review','safety.read','reports.read','reports.write','appeals.read','appeals.write'],
+ operations:['comments.read','previews.read','previews.write','calls.read','imports.read','imports.review','content.read','feedback.read','feedback.write','invites.read','invites.write','safety.read','safety.write','metrics.read','users.read','users.write','users.sessions','characters.read','characters.write','plans.read','pricing.read','growth.read','growth.write','config.read','config.write'],
+ reviewer:['comments.read','comments.review','previews.read','previews.review','imports.read','imports.review','age.read','age.review','content.read','content.review','safety.read','reports.read','reports.write','appeals.read','appeals.write'],
  finance:['calls.read','metrics.read','users.read','plans.read','plans.write','pricing.read','pricing.write','orders.read','orders.note','orders.cancel','orders.finance','credits.write'],
  support:['calls.read','feedback.read','feedback.write','users.read','users.sessions','orders.read','orders.note','orders.cancel']
 };
 const ROUTES=[
+ ['GET',/^\/api\/admin\/comments(?:\/[^/]+\/history)?$/,'comments.read'],['PATCH',/^\/api\/admin\/comments\/[^/]+$/,'comments.review'],
  ['GET',/^\/api\/admin\/character-previews(?:\/[^/]+\/history)?$/,'previews.read'],['PUT',/^\/api\/admin\/character-previews\/[^/]+$/,'previews.write'],['POST',/^\/api\/admin\/character-previews\/[^/]+\/review$/,'previews.read'],
  ['GET',/^\/api\/admin\/asset-library$/,'imports.read'],
  ['GET',/^\/api\/admin\/call-pool$/,'calls.read'],['PUT',/^\/api\/admin\/call-pool$/,'config.write'],

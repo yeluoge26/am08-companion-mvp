@@ -70,6 +70,32 @@ test('public editorial review and isolated five-reply guest experience',async t=
   assert.equal((await send('six','six')).status,402);
   await stop();await start();assert.equal((await call('/api/guest/session',{actor:guest})).body.access.remaining,0);assert.equal((await send('six again','six-again',{cid:other})).status,402);
  });
+ await t.test('guest conversation list is private and deletion does not reset quota',async()=>{
+  assert.equal((await call('/api/guest/conversations')).body.conversations.length,0);
+  const list=(await call('/api/guest/conversations',{actor:guest})).body;assert.equal(list.conversations.length,2);assert.equal(list.access.remaining,0);
+  assert.equal((await call('/api/guest/characters/'+other,{actor:guest,method:'DELETE',body:{}})).status,200);
+  assert.equal((await call('/api/guest/conversations',{actor:guest})).body.conversations.length,1);
+  assert.equal((await call('/api/guest/session',{actor:guest})).body.access.remaining,0);
+ });
+ await t.test('comments require membership, remain private pending approval, support reports and deletion',async()=>{
+  const signup=await call('/api/auth/register',{body:{name:'Comment author',email:'comment@example.test',password:'comment-test-password-2026',adult:true}});assert.equal(signup.status,201);const author={cookie:signup.cookie,csrf:signup.body.csrf};
+  const path='/api/characters/'+other+'/comments';assert.equal((await call(path,{actor:guest,body:{content:'Guest post'}})).status,401);
+  const posted=await call(path,{actor:author,key:'comment-one',body:{content:'The voice and setting make this character distinctive.'}});assert.equal(posted.status,201);const key=posted.body.comment.id;
+  assert.equal((await call(path)).body.comments.length,0);assert.equal((await call(path)).body.mine.length,0);assert.equal((await call(path,{actor:author})).body.mine.length,1);
+  assert.equal((await call(path,{actor:author,key:'comment-one',body:{content:'The voice and setting make this character distinctive.'}})).body.comment.id,key);
+  assert.equal((await call('/api/admin/comments/'+key,{actor:author,method:'PATCH',body:{status:'published',version:1,reason:'Bypass'}})).status,403);
+  assert.equal((await call('/api/admin/comments/'+key,{actor:admin,method:'PATCH',body:{status:'published',version:1,reason:'Reviewed appropriate feedback'}})).status,200);
+  assert.equal((await call('/api/admin/comments/'+key,{actor:admin,method:'PATCH',body:{status:'rejected',version:1,reason:'Stale'}})).status,409);
+  const published=(await call(path)).body.comments;assert.equal(published.length,1);assert.equal(published[0].user_id,undefined);assert.equal(published[0].email,undefined);
+  const report=await call('/api/reports',{actor:author,key:'report-comment',body:{target_type:'comment',target_id:key,reason:'Please review this public comment'}});assert.equal(report.status,201,JSON.stringify(report.body));
+  const rid=report.body.report?.id||report.body.id;const detail=(await call('/api/admin/reports/'+rid,{actor:admin})).body;const r=detail.report||detail;
+  assert.equal((await call('/api/admin/reports/'+rid+'/resolve',{actor:admin,body:{status:'resolved',action:'hide',version:r.version,resolution:'Hide for test'}})).status,200);
+  assert.equal((await call(path)).body.comments.length,0);
+  assert.equal((await call('/api/comments/'+key,{actor:admin,method:'DELETE',body:{}})).status,404);
+  assert.equal((await call('/api/comments/'+key,{actor:author,method:'DELETE',body:{}})).status,200);
+  assert.equal((await call('/api/admin/comments/'+key,{actor:admin,method:'PATCH',body:{status:'published',version:3,reason:'Cannot restore deleted'}})).status,409);
+  assert.equal((await call('/api/admin/comments/'+key+'/history',{actor:admin})).body.history.length,1);
+ });
  await t.test('adult or archived characters hide both previews and guest access',async()=>{
   const rating=await call('/api/admin/content-ratings/'+cid,{actor:admin,method:'PATCH',body:{rating:'adult',version:0,reason:'test gating'}});assert.equal(rating.status,200);
   assert.equal((await call('/api/characters/'+cid+'/preview')).status,404);assert.equal((await call('/api/guest/characters/'+cid,{actor:guest})).status,404);
