@@ -1,8 +1,13 @@
+// Anchor countdowns to server time and a monotonic clock, not the device wall clock.
+window.createCallClock=()=>{
+ let serverMs=null,receivedAt=0;
+ return {sync(snapshot){const stamp=Date.parse(snapshot.serverTime);if(Number.isFinite(stamp)){serverMs=stamp;receivedAt=performance.now()}},now(){return serverMs===null?Date.now():serverMs+Math.max(0,performance.now()-receivedAt)}};
+};
 // AM08 call UI. Camera frames stay local; only microphone recordings are
 // transcribed. Character dialogue is generated and reviewed by the existing chat.
 window.createDigitalHumanUI=({api,onTranscript,esc,onError})=>{
  let dialog,call,media,rtc,recorder,timer,poll,recordTimer,epoch=0,processing=false,polling=false;
- let resumeAudio=[];
+ let resumeAudio=[];const clock=window.createCallClock();
  const node=s=>dialog?.querySelector(s);
  const status=text=>{if(node('[data-call-status]'))node('[data-call-status]').textContent=text};
  const current=token=>token===epoch&&!!dialog?.open;
@@ -19,7 +24,7 @@ window.createDigitalHumanUI=({api,onTranscript,esc,onError})=>{
   await loadSDK();if(!current(token))return;
   rtc=TRTC.create();resumeAudio=[];
   rtc.on(TRTC.EVENT.AUTOPLAY_FAILED,e=>{if(typeof e.resume==='function')resumeAudio.push(e.resume);if(node('[data-call-audio]'))node('[data-call-audio]').hidden=false});
-  rtc.on(TRTC.EVENT.REMOTE_VIDEO_AVAILABLE,async e=>{try{if(!current(token))return;await rtc.startRemoteVideo({userId:e.userId,streamType:e.streamType,view:node('[data-call-remote]'),option:{fillMode:'contain'}});if(node('[data-call-still]'))node('[data-call-still]').hidden=true;const ready=await api('/api/calls/'+call.id+'/ready',{method:'POST',body:{}});if(!current(token))return;call={...call,...ready};node('[data-call-record]').disabled=false;status('已连接数字人。点击“开始说话”录音。')}catch{status('视频暂时无法播放，请结束后重试')}});
+  rtc.on(TRTC.EVENT.REMOTE_VIDEO_AVAILABLE,async e=>{try{if(!current(token))return;await rtc.startRemoteVideo({userId:e.userId,streamType:e.streamType,view:node('[data-call-remote]'),option:{fillMode:'contain'}});if(node('[data-call-still]'))node('[data-call-still]').hidden=true;const ready=await api('/api/calls/'+call.id+'/ready',{method:'POST',body:{}});if(!current(token))return;call={...call,...ready};clock.sync(ready);node('[data-call-record]').disabled=false;status('已连接数字人。点击“开始说话”录音。')}catch{status('视频暂时无法播放，请结束后重试')}});
   rtc.on(TRTC.EVENT.ERROR,()=>status('音视频连接异常，请结束后重试'));
   await rtc.enterRoom({sdkAppId:Number(room.app_id),userId:room.user_id,userSig:room.token,strRoomId:String(room.channel_id),scene:'rtc',enableAutoPlayDialog:false});
  }
@@ -33,12 +38,12 @@ window.createDigitalHumanUI=({api,onTranscript,esc,onError})=>{
    media.getTracks().forEach(t=>t.addEventListener('ended',()=>{if(current(token))stop()}));
    if(video){const local=node('[data-call-local]');local.srcObject=media;local.hidden=false;await local.play()}
    const created=await api('/api/conversations/'+cid+'/call',{method:'POST',body:{consent:true,acceptPrice:capabilities.pricePerSecond,maxSeconds:Number(node('[name=maxSeconds]').value),requestKey:crypto.randomUUID()}});
-   if(!current(token)){await api('/api/calls/'+created.id+'/stop',{method:'POST',body:{}});return}call=created;
-   while(['queued','starting'].includes(call.status)){status(call.status==='queued'?'排队中，第 '+call.queuePosition+' 位；不扣积分，可随时取消。':'正在准备独立房间，不扣积分…');await new Promise(r=>setTimeout(r,2000));if(!current(token))return;const queued=await api('/api/calls/'+call.id+'/status');if(!current(token))return;call={...call,...queued}}
+   if(!current(token)){await api('/api/calls/'+created.id+'/stop',{method:'POST',body:{}});return}call=created;clock.sync(created);
+   while(['queued','starting'].includes(call.status)){status(call.status==='queued'?'排队中，第 '+call.queuePosition+' 位；不扣积分，可随时取消。':'正在准备独立房间，不扣积分…');await new Promise(r=>setTimeout(r,2000));if(!current(token))return;const queued=await api('/api/calls/'+call.id+'/status');if(!current(token))return;call={...call,...queued};clock.sync(queued)}
    if(call.status!=='active')throw Error('通话未接通，冻结积分已释放');
    node('[data-call-intro]').hidden=true;node('[data-call-controls]').hidden=false;status('正在连接数字人画面…');
    await join(call.rtc,token);if(!current(token))return;
-   timer=setInterval(()=>{if(!call)return;const seconds=Math.max(0,Math.ceil((Date.parse(call.expires)-Date.now())/1000));const elapsed=call.readyAt?Math.min(call.maxSeconds,Math.max(0,Math.floor((Date.now()-Date.parse(call.readyAt))/1000))):0;node('[data-call-time]').textContent=call.readyAt?'已接通 '+elapsed+' 秒 · 预计 '+elapsed*call.pricePerSecond+' 积分 · 剩余 '+seconds+' 秒':'连接中 · 不扣积分';if(!seconds)stop()},1000);
+   timer=setInterval(()=>{if(!call)return;const seconds=Math.max(0,Math.ceil((Date.parse(call.expires)-clock.now())/1000));const elapsed=call.readyAt?Math.min(call.maxSeconds,Math.max(0,Math.floor((clock.now()-Date.parse(call.readyAt))/1000))):0;node('[data-call-time]').textContent=call.readyAt?'已接通 '+elapsed+' 秒 · 预计 '+elapsed*call.pricePerSecond+' 积分 · 剩余 '+seconds+' 秒':'连接中 · 不扣积分';if(!seconds)stop()},1000);
    poll=setInterval(async()=>{if(polling||!call)return;polling=true;try{const s=await api('/api/calls/'+call.id+'/status');if(current(token)&&['ended','failed','cancelled'].includes(s.status))await stop();else if(current(token)&&s.speechFailed)status('语音播报失败，文字回复已保存。请稍后重试。')}catch{if(current(token))status('连接状态检查失败；通话将在限时后自动结束')}finally{polling=false}},4000);
   }catch(e){if(current(token)){const message=e.name==='NotAllowedError'?'未获得麦克风或摄像头权限':e.message;await stop();onError?.(message)}}
  }

@@ -16,8 +16,9 @@ Production: am08.one; actual two-node renderer pool and actual TRTC video, not m
 - Call header now follows the selected maximum duration rather than always saying 120 seconds.
 - Connected status shows elapsed seconds, estimated credits at the configured rate and remaining time, based on the server readiness timestamp. Final billing remains server authoritative.
 - Hanging up closes media immediately and follows pending settlement before showing the final debit and released reservation; unresolved settlements are described as pending, not successful.
+- A real 10-second expiry test exposed a device clock running 0.7 seconds ahead of the server. The countdown now uses a server timestamp plus monotonic elapsed time, so wall-clock skew cannot end calls early.
 - Mobile hangup control remains visible in the scrolling dialog and has a minimum 44-pixel target.
-- Added regression coverage for stable readiness timestamps and cross-account status isolation. Full suite: 154 tests passed.
+- Added regression coverage for stable readiness timestamps and cross-account status isolation. Full suite: 155 tests passed.
 
 ## Limits
 
