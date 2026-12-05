@@ -46,7 +46,7 @@ def process(row):
         data = sync.get('https://api.card.land/api/v1/characters/' + cid).json()
         data = data.get('data', data)
         source = {k: str(data.get(k) or '') for k in ['name', 'summary', 'greeting']}
-        verdict = sync.classify([{'role': 'system', 'content': POLICY}, {'role': 'user', 'content': json.dumps(source, ensure_ascii=False)}])
+        verdict = sync.classify([{'role': 'system', 'content': POLICY}, {'role': 'user', 'content': json.dumps(source, ensure_ascii=False)}], max_tokens=1000)
         evidence = []
         for item in verdict.get('evidence', []):
             field, quote = item.get('field'), item.get('quote', '')
