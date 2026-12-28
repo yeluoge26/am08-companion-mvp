@@ -1,3 +1,4 @@
+import { withLocale, choose } from './locale.mjs';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 
 export function verifyLaunch(raw,token,time=Date.now()){
@@ -23,13 +24,13 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
   return u;
  }
  async function login(body){
-  if(!token)fail(503,'Telegram 机器人尚未配置');
+  if(!token)fail(503,choose('Telegram 机器人尚未配置','Chưa cấu hình bot Telegram','Telegramボット未設定','텔레그램 봇이 설정되지 않았습니다'));
   const person=verifyLaunch(body.initData,token);
-  if(!person)fail(401,'Telegram 登录已过期，请重新打开小程序');
-  if(body.adult!==true)fail(400,'请先确认年龄');
+  if(!person)fail(401,choose('Telegram 登录已过期，请重新打开小程序','Phiên đã hết hạn. Hãy mở lại ứng dụng.','ログイン期限が切れました。ミニアプリを開き直してください。','로그인이 만료되었습니다. 미니 앱을 다시 여세요.'));
+  if(body.adult!==true)fail(400,choose('请先确认年龄','Hãy xác nhận tuổi trước.','先に年齢をご確認ください。','먼저 나이를 확인하세요.'));
   return account(person,true);
  }
- const app={text:'打开 AM08 小程序',web_app:{url:origin+'/telegram'}};
+ const app=()=>({text:choose('打开 AM08 小程序','Mở AM08','AM08を開く','AM08 열기'),web_app:{url:origin+'/telegram'}});
  const button=(text,callback_data)=>({text,callback_data});
  async function api(method,body){
   const r=await fetchImpl('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(35000),redirect:'error'});
@@ -41,31 +42,31 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
   if(!m||m.chat?.type!=='private'||!p||p.is_bot||m.chat.id!==p.id||!Number.isSafeInteger(p.id))return;
   const target=p.id;
   if(cb)await api('answerCallbackQuery',{callback_query_id:cb.id}).catch(()=>{});
-  const send=(text,rows=[])=>api('sendMessage',{chat_id:target,text,reply_markup:{inline_keyboard:[...rows,[app]]}});
+  const send=(text,rows=[])=>api('sendMessage',{chat_id:target,text,reply_markup:{inline_keyboard:[...rows,[app()]]}});
   try{
    const u=await account(p,cb?.data==='adult');
-   if(!u)return send('欢迎来到 AM08。仅限年满 18 岁的用户。确认后将创建 Telegram 专属账号，私聊文字会保存到 AM08 并交由 AI 处理。请勿发送敏感信息。',[[button('我已满 18 岁，同意进入','adult')]]);
+   if(!u)return send(choose('欢迎来到 AM08。仅限年满 18 岁的用户。确认后将创建 Telegram 专属账号，私聊文字会保存到 AM08 并交由 AI 处理。请勿发送敏感信息。','Chào mừng đến AM08. Chỉ dành cho người từ đủ 18 tuổi. Sau khi xác nhận, tài khoản Telegram riêng sẽ được tạo. Tin nhắn riêng được lưu tại AM08 và xử lý bởi AI. Đừng gửi thông tin nhạy cảm.','AM08へようこそ。18歳以上限定です。確認後にTelegram専用アカウントを作成します。個別の会話はAM08に保存されAIが処理します。機密情報を送信しないでください。','AM08에 오신 것을 환영합니다. 만 18세 이상만 이용할 수 있습니다. 확인하면 텔레그램 전용 계정이 생성되고 개인 대화는 AM08에 저장되어 AI가 처리합니다. 민감한 정보는 보내지 마세요.'),[[button(choose('我已满 18 岁，同意进入','Tôi đủ 18 tuổi và đồng ý','18歳以上です。同意します','만 18세 이상이며 동의합니다'),'adult')]]);
    metrics.touch(u.id);
    const text=m.text?.trim()||'',cmd=cb?cb.data:text.split(/\s/)[0].split('@')[0];
    const standard=cid=>{const c=visibleCharacter(cid,u);if(c.owner_id||ageAccess.rating(cid).rating!=='standard')fail(404,'Unavailable');return c};
    if(cmd==='/history'){
-    if(!u.selected)return send('请先用 /roles 选择角色。');
+    if(!u.selected)return send(choose('请先用 /roles 选择角色。','Dùng /roles để chọn nhân vật.','/roles でキャラクターを選んでください。','/roles 명령으로 캐릭터를 선택하세요.'));
     const c=standard(u.selected);
     const conv=one('SELECT id FROM conversations WHERE user_id=? AND character_id=?',u.id,c.id);
-    if(!conv)return send('暂无记录，请先选择角色开始聊天。');
+    if(!conv)return send(choose('暂无记录，请先选择角色开始聊天。','Chưa có hội thoại. Hãy chọn nhân vật.','履歴がありません。キャラクターを選んでください。','대화 기록이 없습니다. 캐릭터를 선택하세요.'));
     const rows=db.prepare("SELECT * FROM messages WHERE conversation_id=? AND role IN ('user','assistant') ORDER BY rowid DESC LIMIT 8").all(conv.id).reverse().map(community.mask);
-    const lines=rows.map(row=>(row.role==='user'?'你':c.name.slice(0,40))+'：'+row.content.slice(0,350)+(row.content.length>350?'…':''));
-    return send(c.name.slice(0,60)+' · 最近对话\n'+(lines.join('\n\n')||'暂无消息'));
+    const lines=rows.map(row=>(row.role==='user'?choose('你','Bạn','あなた','나'):c.name.slice(0,40))+'：'+row.content.slice(0,350)+(row.content.length>350?'…':''));
+    return send(c.name.slice(0,60)+choose(' · 最近对话\n',' · Gần đây\n',' · 最近の会話\n',' · 최근 대화\n')+(lines.join('\n\n')||choose('暂无消息','Chưa có tin nhắn','メッセージなし','메시지 없음')));
    }
    if(cmd==='/me'){
     const a=operations.access(u.id);
-    return send((a.subscribed?'会员':'普通用户')+' · '+(a.unlimited?'不限免费条数':'剩余免费消息 '+a.remaining)+'\n可在小程序查看对话与积分。');
+    return send((a.subscribed?choose('会员','Thành viên','会員','회원'):choose('普通用户','Người dùng thường','一般ユーザー','일반 사용자'))+' · '+(a.unlimited?choose('不限免费条数','Không giới hạn','無制限','무제한'):choose('剩余免费消息 ','Lượt miễn phí còn lại ','残り無料回数 ','남은 무료 횟수 ')+a.remaining)+choose('\n可在小程序查看对话与积分。','\nXem hội thoại và điểm trong ứng dụng.','\nミニアプリで会話とポイントを確認できます。','\n미니 앱에서 대화와 포인트를 확인하세요.'));
    }
    if(cb&&typeof cmd==='string'&&cmd.startsWith('pick:')){
     const c=standard(cmd.slice(5));const conv=conversation(u,c);
     run('UPDATE telegram_users SET selected=? WHERE uid=?',c.id,u.id);
     const greeting=one("SELECT id,content FROM messages WHERE conversation_id=? AND role='assistant' ORDER BY rowid LIMIT 1",conv.id);
-    return send('已选择 '+c.name+'。直接发送文字开始聊天。'+(greeting&&!community.blocked("message",greeting.id)&&!one('SELECT 1 FROM messages WHERE conversation_id=? AND role=?',conv.id,'user')?'\n\n'+greeting.content.slice(0,1800):''),[[button('更换角色','page:0')]]);
+    return send(choose('已选择 ','Đã chọn ','選択済み ','선택 완료 ')+c.name+choose('。直接发送文字开始聊天。','. Gửi tin nhắn để bắt đầu.','。メッセージを送って会話を始めましょう。','. 메시지를 보내 대화를 시작하세요.')+(greeting&&!community.blocked("message",greeting.id)&&!one('SELECT 1 FROM messages WHERE conversation_id=? AND role=?',conv.id,'user')?'\n\n'+greeting.content.slice(0,1800):''),[[button(choose('更换角色','Đổi nhân vật','キャラクター変更','캐릭터 변경'),'page:0')]]);
    }
    if(cb||['/start','/help','/roles','/search'].includes(cmd)||!u.selected){
     const query=cmd==='/search'?text.split(/\s+/).slice(1).join(' ').toLowerCase():'';
@@ -77,20 +78,20 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
      roles.push(c);if(roles.length>page*6+6)break;
     }
     const rows=roles.slice(page*6,page*6+6).map(c=>[button(c.name.slice(0,45),'pick:'+c.id)]);
-    const nav=[];if(page)nav.push(button('上一页','page:'+(page-1)));if(!query&&roles.length>page*6+6)nav.push(button('下一页','page:'+(page+1)));if(nav.length)rows.push(nav);
-    return send((rows.length?'选择角色后直接发消息。':'未找到角色，请换个关键词。')+'\n/search 名称  搜索角色\n/roles  更换角色\n/history  最近对话\n/me  查看额度\n机器人只展示普通角色。',rows);
+    const nav=[];if(page)nav.push(button(choose('上一页','Trước','前へ','이전'),'page:'+(page-1)));if(!query&&roles.length>page*6+6)nav.push(button(choose('下一页','Tiếp','次へ','다음'),'page:'+(page+1)));if(nav.length)rows.push(nav);
+    return send((rows.length?choose('选择角色后直接发消息。','Chọn nhân vật rồi gửi tin nhắn.','キャラクターを選びメッセージを送ってください。','캐릭터를 선택하고 메시지를 보내세요.'):choose('未找到角色，请换个关键词。','Không tìm thấy. Thử từ khác.','見つかりません。別の語で検索してください。','검색 결과가 없습니다. 다른 단어로 검색하세요.'))+choose('\n/search 名称  搜索角色\n/roles  更换角色\n/history  最近对话\n/me  查看额度\n机器人只展示普通角色。','\n/search tên  Tìm nhân vật\n/roles  Đổi nhân vật\n/history  Gần đây\n/me  Hạn mức\nBot chỉ hiển thị nhân vật thông thường.','\n/search 名前  検索\n/roles  切替\n/history  最近の会話\n/me  残り回数\n一般向けキャラクターのみ表示します。','\n/search 이름  검색\n/roles  캐릭터 변경\n/history  최근 대화\n/me  남은 횟수\n일반 캐릭터만 표시됩니다.'),rows);
    }
-   if(!text||text.startsWith('/'))return send('请发送文字，或用 /roles 选择角色。');
+   if(!text||text.startsWith('/'))return send(choose('请发送文字，或用 /roles 选择角色。','Gửi tin nhắn hoặc chọn nhân vật bằng /roles.','文字を送るか /roles で選択してください。','텍스트를 보내거나 /roles 로 선택하세요.'));
    const c=standard(u.selected),conv=conversation(u,c);
    await api('sendChatAction',{chat_id:target,action:'typing'}).catch(()=>{});
    const result=await reply(u,conv,text,'telegram-'+event.update_id);
    standard(c.id);if(!await account(p,false))return;
    const output=result.assistantMessage?.content;
-   if(!output)return send(result.replyError?.includes('AI key')?'AI 服务授权失效，消息已保存，未扣免费额度。服务恢复后可在小程序重试。':'暂时无法生成回复，消息已保存，未扣免费额度。');
+   if(!output)return send(result.replyError?.includes('AI key')?choose('AI 服务授权失效，消息已保存，未扣免费额度。服务恢复后可在小程序重试。','Lỗi xác thực AI. Tin nhắn đã lưu, không trừ lượt. Thử lại trong ứng dụng sau khi khôi phục.','AI認証エラー。送信内容は保存され無料回数は減りません。復旧後ミニアプリで再試行してください。','AI 인증 오류입니다. 메시지를 저장했고 무료 횟수는 차감하지 않았습니다. 복구 후 미니 앱에서 다시 시도하세요.'):choose('暂时无法生成回复，消息已保存，未扣免费额度。','Chưa thể trả lời. Đã lưu tin nhắn, không trừ lượt.','返信できません。保存済みで無料回数は減りません。','지금 답할 수 없습니다. 메시지는 저장했고 무료 횟수는 차감하지 않았습니다.'));
    const chars=Array.from(output);for(let i=0;i<chars.length;i+=2000)await send(chars.slice(i,i+2000).join(''));
   }catch(e){
    if(!e.status)throw e;
-   return send(({402:'免费额度已用完，请在小程序查看会员和邀请码。',403:'账号或内容暂不可用。',404:'该角色已不可用，请用 /roles 重新选择。',429:'发送过快，请稍后再试。'})[e.status]||'本次消息未能处理，请检查内容或稍后重试。');
+   return send(({402:choose('免费额度已用完，请在小程序查看会员和邀请码。','Đã hết lượt. Xem gói thành viên và mã mời trong ứng dụng.','無料回数を使い切りました。ミニアプリで会員情報と招待コードを確認してください。','무료 횟수를 모두 사용했습니다. 미니 앱에서 멤버십 및 초대 코드를 확인하세요.'),403:choose('账号或内容暂不可用。','Tài khoản hoặc nội dung không khả dụng.','アカウントまたはコンテンツは利用できません。','계정 또는 콘텐츠를 사용할 수 없습니다.'),404:choose('该角色已不可用，请用 /roles 重新选择。','Nhân vật không khả dụng. Chọn lại bằng /roles.','このキャラクターは利用できません。/roles で再選択してください。','이 캐릭터는 이용할 수 없습니다. /roles 로 다시 선택하세요.'),429:choose('发送过快，请稍后再试。','Gửi quá nhanh. Thử lại sau.','送信が速すぎます。しばらくお待ちください。','너무 빠릅니다. 잠시 후 다시 시도하세요.')})[e.status]||choose('本次消息未能处理，请检查内容或稍后重试。','Không thể xử lý. Kiểm tra hoặc thử lại sau.','処理できません。内容を確認するか後で再試行してください。','처리할 수 없습니다. 내용을 확인하거나 나중에 다시 시도하세요.'));
   }
  }
  async function poll(){
@@ -99,7 +100,7 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
   for(;;)try{
    if(!configured){
     const info=await api('getWebhookInfo',{});if(info.url){console.error('Telegram webhook already in use; polling disabled');return}
-    await api('setChatMenuButton',{menu_button:{type:'web_app',...app}});
+    await api('setChatMenuButton',{menu_button:{type:'web_app',...app()}});
     await api('setMyCommands',{commands:[['start','开始使用'],['roles','角色广场'],['search','按名称搜索角色'],['history','当前角色的最近对话'],['me','我的额度'],['help','帮助']].map(([command,description])=>({command,description}))});
     configured=true;
    }
@@ -107,7 +108,7 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
    const events=await api('getUpdates',{offset,timeout:25,limit:10,allowed_updates:['message','callback_query']});
    for(const e of events){
     if(e.update_id<offset)continue;
-    try{await update(e)}catch(err){if(!['Telegram API 403','Telegram API 400'].includes(err.message))throw err}
+    try{await withLocale((e.callback_query?.from||e.message?.from)?.language_code,()=>update(e))}catch(err){if(!['Telegram API 403','Telegram API 400'].includes(err.message))throw err}
     run('INSERT OR REPLACE INTO telegram_cursor VALUES(?,?)',bot,e.update_id+1);
    }
   }catch{console.error('Telegram connection failed; retrying');await new Promise(r=>setTimeout(r,10000))}

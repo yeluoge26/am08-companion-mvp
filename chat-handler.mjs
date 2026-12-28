@@ -1,3 +1,4 @@
+import { safetyReply } from './locale.mjs';
 import {modelConfig,generateReply,updateMemory} from './openai.mjs';
 
 export function createChatHandler({db,metrics,relationships,operations,transaction,audit,fail,now,id,text,json,limit,publicCharacter,visibleCharacter,pendingReplies,community,safety,management}){
@@ -48,7 +49,7 @@ export function createChatHandler({db,metrics,relationships,operations,transacti
    const inspect=chunk=>{try{visibleCharacter(conversation.character_id,user)}catch(e){abort.abort();throw e}accumulated+=chunk;if(safety.check(user,conversation.id,accumulated,requestKey,'output')){outputBlocked=true;abort.abort();throw Error('Output blocked')}if(stream)emit('delta',{delta:chunk})};
    try{result=await generateReply(character,history,{config,budgetUser:user.id,memory:useMemory?memory.summary:'',onDelta:inspect,signal:abort.signal})}catch(e){if(!outputBlocked)throw e}
    if(!outputBlocked&&safety.check(user,conversation.id,result.content,requestKey,'output'))outputBlocked=true;
-   if(outputBlocked){replyReplaced=true;result={content:config.outputFallback,usage:null,model:config.model};if(stream)emit('reply_replaced',{content:result.content})}
+   if(outputBlocked){replyReplaced=true;result={content:safetyReply(config.outputFallback),usage:null,model:config.model};if(stream)emit('reply_replaced',{content:result.content})}
    visibleCharacter(conversation.character_id,user);
    const aid=id();
    transaction(()=>{run('INSERT INTO messages VALUES(?,?,?,?,?)',aid,conversation.id,'assistant',result.content,now());run('UPDATE conversations SET updated=? WHERE id=?',now(),conversation.id);run("UPDATE chat_runs SET status=?,assistant_id=?,usage=?,completed=? WHERE id=?",replyReplaced?'blocked':'completed',aid,JSON.stringify(result.usage),now(),runId);if(!replyReplaced){relationships.acknowledge(user.id,conversation.character_id,relationshipContext.level);relationships.award(user.id,conversation.character_id,runId)}audit(user.id,replyReplaced?'ai.reply.blocked':'ai.reply',conversation.id,{model:result.model,usage:result.usage,stream})});

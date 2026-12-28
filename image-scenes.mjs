@@ -1,3 +1,4 @@
+import { translated } from './locale.mjs';
 export function createImageScenes({db,fail,visibleCharacter,mask,personaPrompt,generate,config,safety,limit}){
  async function compose({uid,guestId,characterId,conversationId}){
   if(typeof characterId!=='string'||!characterId||characterId.length>100||conversationId!==undefined&&typeof conversationId!=='string')fail(400,'Invalid scene context');
@@ -14,7 +15,7 @@ export function createImageScenes({db,fail,visibleCharacter,mask,personaPrompt,g
   }
   const actor={id:uid||'guest:'+guestId,email:''};limit('image-scene:'+actor.id,12,3600000);
   rows=rows.map(mask).filter(m=>m.content&&!m.moderated).map(m=>({role:m.role,content:m.content.slice(0,1600)}));
-  const context={character:{name:character.name,description:character.description.slice(0,7000),persona:personaPrompt(character).slice(0,5000)},recentDialogue:rows};
+  const context={character:{name:character.name,description:(character.owner_id?character.description:translated(character.description)).slice(0,7000),persona:personaPrompt(character).slice(0,5000)},recentDialogue:rows};
   if(safety.evaluate(actor,JSON.stringify(context),'input').rules.length)fail(422,'当前对话含待核验内容，暂不能构思场景。');
   const scene=await generate(context,{config:config(),budgetUser:actor.id});
   visibleCharacter(characterId,uid?{id:uid}:null);

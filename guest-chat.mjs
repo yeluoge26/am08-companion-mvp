@@ -1,3 +1,4 @@
+import { safetyReply } from './locale.mjs';
 import {randomBytes,createHash} from 'node:crypto';
 import {modelConfig,generateReply} from './openai.mjs';
 export function createGuestChat({db,fail,now,id,text,json,limit,clientIP,production,operations,safety,publicCharacter,visibleCharacter,management,audit,imageScenes}){
@@ -35,7 +36,7 @@ export function createGuestChat({db,fail,now,id,text,json,limit,clientIP,product
   try{const character=publicCharacter(raw);character.settings.prompt=management.personaPrompt(raw);const history=all('SELECT role,content FROM (SELECT rowid,role,content FROM guest_messages WHERE guest_id=? AND character_id=? ORDER BY rowid DESC LIMIT ?) ORDER BY rowid',g.id,cid,Math.min(12,config.contextMessages));let result;
    const inspect=chunk=>{visible(cid);accumulated+=chunk;if(safetyCheck(g,cid,accumulated,key,'output')){blocked=true;abort.abort();throw Error('Output blocked')}if(stream)emit('delta',{delta:chunk})};
    try{result=await generateReply(character,history,{config,budgetUser:'guest:'+g.id,memory:'',signal:abort.signal,onDelta:inspect})}catch(e){if(!blocked)throw e}
-   if(!blocked&&safetyCheck(g,cid,result.content,key,'output'))blocked=true;if(blocked){result={content:config.outputFallback};if(stream)emit('reply_replaced',{content:result.content})}visible(cid);
+   if(!blocked&&safetyCheck(g,cid,result.content,key,'output'))blocked=true;if(blocked){result={content:safetyReply(config.outputFallback)};if(stream)emit('reply_replaced',{content:result.content})}visible(cid);
    const aid=id();db.exec('BEGIN IMMEDIATE');try{run('INSERT INTO guest_messages VALUES(?,?,?,?,?,?)',aid,g.id,cid,'assistant',result.content,now());run('UPDATE guest_runs SET status=?,assistant_id=? WHERE id=?',blocked?'blocked':'completed',aid,rid);if(!blocked)run('UPDATE guest_sessions SET used=used+1 WHERE id=? AND used<5',g.id);db.exec('COMMIT')}catch(e){db.exec('ROLLBACK');throw e}assistantMessage={id:aid,role:'assistant',content:result.content};audit(null,blocked?'guest.reply.blocked':'guest.reply',cid,{guestId:g.id});
   }catch(e){replyError='AI service is temporarily unavailable. No guest quota used.';run("UPDATE guest_runs SET status='failed',error=? WHERE id=? AND status='pending'",replyError,rid);audit(null,'guest.reply.failed',cid,{guestId:g.id})}finally{clearInterval(timer);res.off('close',close)}
   try{visible(cid)}catch{assistantMessage=null;replyError='Content access was revoked'}g=one('SELECT * FROM guest_sessions WHERE id=?',g.id);const result={assistantMessage,replyError,replyReplaced:blocked,access:access(g)};if(!res.destroyed){if(stream){emit(replyError?'error':'done',result);res.end()}else json(res,201,result)}
