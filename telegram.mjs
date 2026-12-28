@@ -27,6 +27,7 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
   if(!token)fail(503,choose('Telegram 机器人尚未配置','Chưa cấu hình bot Telegram','Telegramボット未設定','텔레그램 봇이 설정되지 않았습니다'));
   const person=verifyLaunch(body.initData,token);
   if(!person)fail(401,choose('Telegram 登录已过期，请重新打开小程序','Phiên đã hết hạn. Hãy mở lại ứng dụng.','ログイン期限が切れました。ミニアプリを開き直してください。','로그인이 만료되었습니다. 미니 앱을 다시 여세요.'));
+  if(body.existingOnly===true)return account(person,false);
   if(body.adult!==true)fail(400,choose('请先确认年龄','Hãy xác nhận tuổi trước.','先に年齢をご確認ください。','먼저 나이를 확인하세요.'));
   return account(person,true);
  }

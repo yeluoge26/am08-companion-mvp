@@ -14,9 +14,13 @@
  const launch=app.initData;
  history.replaceState(null,'',location.pathname+'#home');
  route();
- window.telegramBootstrap=async()=>{
+ window.telegramBootstrap=async(adult=false)=>{
   const me=await (await fetch('/api/me',{cache:'no-store'})).json();
-  const response=await fetch('/api/telegram/login',{method:'POST',headers:{'Content-Type':'application/json',...(me.csrf?{'X-CSRF-Token':me.csrf}:{})},body:JSON.stringify({initData:launch,adult:true})});
+  const response=await fetch('/api/telegram/login',{method:'POST',headers:{'Content-Type':'application/json',...(me.csrf?{'X-CSRF-Token':me.csrf}:{})},body:JSON.stringify({initData:launch,adult,existingOnly:!adult})});
+  if(response.ok){
+   window.telegramNeedsConsent=!!(await response.json()).needsConsent;
+   return;
+  }
   if(!response.ok){
    const result=await response.json();
    const main=document.querySelector('#app');main.replaceChildren();

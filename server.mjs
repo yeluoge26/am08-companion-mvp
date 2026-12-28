@@ -185,6 +185,7 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
   if(route==='/api/telegram/login'&&method==='POST'){
    limit('tg-login:'+clientIP(req),60,60000);
    const u=await tg.login(body);
+   if(!u&&body.existingOnly===true)return json(res,200,{needsConsent:true});
    if(session&&session.user_id!==u.id)fail(409,'当前已登录其他账号，请先退出再重新打开小程序');
    const csrf=session?.csrf||newSession(res,u);metrics.touch(u.id);
    return json(res,200,{user:safeUser(u),csrf});
@@ -365,7 +366,7 @@ function mime(file){if(MIME[path.extname(file)])return MIME[path.extname(file)];
 function serve(req,res,url){
  if(!['GET','HEAD'].includes(req.method))fail(405,'Method not allowed');
  if(['/telegram','/telegram/'].includes(url.pathname)){
-  const html=fs.readFileSync(path.join(ROOT,'public/index.html'),'utf8').replace('<head>','<head><script src="https://telegram.org/js/telegram-web-app.js?59"></script><script defer src="/telegram.js?v=1"></script>');
+  const html=fs.readFileSync(path.join(ROOT,'public/index.html'),'utf8').replace('<head>','<head><script src="https://telegram.org/js/telegram-web-app.js?59"></script><script defer src="/telegram.js?v=consent1"></script>');
   res.removeHeader('X-Frame-Options');
   res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy').replace("script-src 'self'", "script-src 'self' https://telegram.org").replace("frame-ancestors 'none'","frame-ancestors https://web.telegram.org https://*.web.telegram.org"));
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
