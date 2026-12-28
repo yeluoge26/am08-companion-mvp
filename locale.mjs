@@ -14,13 +14,13 @@ export function requestLocale(req){
 export const withLocale=(value,fn)=>context.run(normalizeLocale(value),fn);
 export const locale=()=>context.getStore()||'zh-CN';
 export const choose=(original,vi,ja,ko)=>({vi,ja,ko}[locale()]??original);
-let packs={};
+let packs={},scopedIds=new Set();
 export function loadTranslations(dir){
  try{
   const data=JSON.parse(readFileSync(join(dir,'prompt-locales.json'),'utf8'));
   if(data.version!==1||!data.locales)throw new Error('Invalid prompt translations');
-  packs=data.locales;
- }catch(error){if(error.code!=='ENOENT')throw error;packs={}}
+  packs=data.locales;scopedIds=new Set(data.scopedIds||[]);
+ }catch(error){if(error.code!=='ENOENT')throw error;packs={};scopedIds.clear()}
 }
 // Exact source matches only. An edited prompt must never reuse a stale translation.
 export function translated(source){
@@ -32,6 +32,11 @@ export function translated(source){
 function keyedTranslation(key, fallback){
  const result=translated(key);
  return result===key?fallback:result;
+}
+// Once an official role is scoped, edits must never fall back to another role's translation.
+export function roleTranslation(id,field,source){
+ if(!source||!scopedIds.has(id))return translated(source);
+ return keyedTranslation(JSON.stringify([id,field,source]),source);
 }
 export const displayName=(id,name)=>keyedTranslation('name:'+id+':'+name,name);
 export const displayTags=tags=>keyedTranslation('tags:'+tags,tags);

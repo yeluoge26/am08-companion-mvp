@@ -4,7 +4,7 @@ import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
-import {loadTranslations,requestLocale,withLocale,translated,fieldName} from '../locale.mjs';
+import {roleTranslation,loadTranslations,requestLocale,withLocale,translated,fieldName} from '../locale.mjs';
 import {generateReply,updateMemory,generateScene} from '../ai-provider.mjs';
 
 test('validated locale, isolation, exact-source fallback and all three provider requests',async t=>{
@@ -58,4 +58,33 @@ test('orientation filters have distinct reviewed labels in each locale',async()=
   assert.deepEqual(['异性恋','男同性恋','女同性恋','双性恋','泛性恋','无性恋'].map(k=>dict[k]),labels);
   assert.equal(dict.Heterosexual,labels[0]);
  }
+});
+
+test('scoped catalog matches only the same role, exact field and unchanged source',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'am08-catalog-'));
+ t.after(()=>rmSync(dir,{recursive:true,force:true}));
+ const hash=s=>createHash('sha256').update(s).digest('hex');
+ const source='同一句话';
+ const locales={};
+ for(const lang of ['en','vi','ja','ko']){
+  locales[lang]={[hash(source)]:'legacy'};
+  for(const id of ['roleA','roleB']){
+   for(const field of ['greeting','description','background','shortPersonality','personality','speech','prompt','level1','level2','level3','level4','level5']){
+    locales[lang][hash(JSON.stringify([id,field,source]))]=[lang,id,field].join('/');
+   }
+  }
+ }
+ writeFileSync(join(dir,'prompt-locales.json'),JSON.stringify({version:1,scopedIds:['roleA','roleB'],locales}));
+ loadTranslations(dir);
+ for(const lang of Object.keys(locales))withLocale(lang,()=>{
+  for(const id of ['roleA','roleB']){
+   for(const key of ['greeting','description','background','shortPersonality','personality','speech','prompt','level1','level2','level3','level4','level5']){
+    assert.equal(roleTranslation(id,key,source),[lang,id,key].join('/'));
+    assert.equal(roleTranslation(id,key,source+'!'),source+'!');
+   }
+  }
+  assert.equal(roleTranslation('roleA','other',source),source);
+  assert.equal(roleTranslation('legacy','description',source),'legacy');
+ });
+ assert.equal(roleTranslation('roleA','greeting',source),source);
 });

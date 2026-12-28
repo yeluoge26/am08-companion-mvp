@@ -1,4 +1,4 @@
-import { translated, fieldName } from './locale.mjs';
+import { roleTranslation, fieldName } from './locale.mjs';
 import {orientations} from './creative-workspace.mjs';
 export function createManagement({db,transaction,audit,fail,now,id,text,json,operations,catalog,seeds,availableBalance}){
  const one=(q,...a)=>db.prepare(q).get(...a),all=(q,...a)=>db.prepare(q).all(...a),run=(q,...a)=>db.prepare(q).run(...a);
@@ -9,7 +9,7 @@ export function createManagement({db,transaction,audit,fail,now,id,text,json,ope
  CREATE TABLE IF NOT EXISTS order_admin(order_id TEXT PRIMARY KEY REFERENCES orders(id),note TEXT NOT NULL DEFAULT '',dispute TEXT NOT NULL DEFAULT 'none',reference TEXT NOT NULL DEFAULT '',version INTEGER NOT NULL DEFAULT 1);
  CREATE TABLE IF NOT EXISTS refunds(order_id TEXT PRIMARY KEY REFERENCES orders(id),reference TEXT UNIQUE NOT NULL,reason TEXT NOT NULL,actor TEXT NOT NULL,created TEXT NOT NULL);`);
  for(const [column,definition] of [['persona_status',"TEXT NOT NULL DEFAULT 'draft'"],['greeting',"TEXT NOT NULL DEFAULT ''"],['persona_fields',"TEXT NOT NULL DEFAULT '{}'"]])if(!all('PRAGMA table_info(character_admin)').some(c=>c.name===column))db.exec('ALTER TABLE character_admin ADD COLUMN '+column+' '+definition);
- function personaPrompt(c){const fields=JSON.parse(one('SELECT persona_fields FROM character_admin WHERE character_id=?',c.id)?.persona_fields||'{}');const parts=Object.entries(fields).filter(([k,v])=>!/^level[1-5]$/.test(k)&&v).map(([k,v])=>fieldName(k)+': '+(c.owner_id?v:translated(v)));return parts.length?parts.join('\n'):translated(JSON.parse(c.settings||'{}').prompt||'')}
+ function personaPrompt(c){const fields=JSON.parse(one('SELECT persona_fields FROM character_admin WHERE character_id=?',c.id)?.persona_fields||'{}');const parts=Object.entries(fields).filter(([k,v])=>!/^level[1-5]$/.test(k)&&v).map(([k,v])=>fieldName(k)+': '+(c.owner_id?v:roleTranslation(c.id,k,v)));return parts.length?parts.join('\n'):roleTranslation(c.id,'prompt',JSON.parse(c.settings||'{}').prompt||'')}
  transaction(()=>{
   for(const p of seeds)run('INSERT OR IGNORE INTO product_plans VALUES(?,?,1)',p.id,JSON.stringify({...p,kind:'subscription',cycleUnit:'month',cycleCount:p.months,originalAmount:p.amount,active:true,recommended:p.id==='annual',benefits:'Unlimited text chat\nPrivate characters',region:'GLOBAL'}));
   // Historical orders must retain the originally coded entitlement, not the current editable price.
