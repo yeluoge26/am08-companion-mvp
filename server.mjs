@@ -96,7 +96,11 @@ function limit(key,max=12,windowMs=900000){const t=Date.now(),row=one('SELECT * 
 const catalogPreparation=createCatalogPreparation({db,data:DATA,fail,text,now,audit,transaction});
 const characterImports=createCharacterImports({db,data:DATA,fail,now,audit,text,transaction});
 const ageAccess=createAgeAccess({db,transaction,fail,now,audit,text});
-function publicCharacter(c){return serializeCharacter(c,ageAccess.assetRestricted)}
+function publicCharacter(c){
+ const result=serializeCharacter(c,ageAccess.assetRestricted);
+ const thumb=square.preview(result);
+ return thumb?{...result,thumb}:result
+}
 function catalogCharacters(rows,paths=ageAccess.restrictedPaths()){
  const restricted=path=>paths.has(path);
  return rows.map(c=>serializeCharacter(c,restricted));

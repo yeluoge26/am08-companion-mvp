@@ -32,19 +32,20 @@ export function createSquare({db,data,access,community,operations,displayName,di
    const name=fileName(c.image),locked=c.image&&paths.has(new URL(c.image,'https://local.test/').pathname);
    const image=locked?'/private-media/'+c.id+'/image':c.image;
    const thumb=!locked&&c.rating==='standard'&&name&&fs.existsSync(thumbnail(name))?'/square-thumb/'+encodeURIComponent(c.id)+'/'+name+'.webp':null;
-   return {id:c.id,name:c.label||displayName(c.id,c.name),image,thumb,age:c.known===0?null:c.age,style:c.style};
+   const small=thumb&&fs.existsSync(thumbnail(name+'.small'))?thumb.slice(0,-5)+'.small.webp':null;
+   return {id:c.id,small,name:c.label||displayName(c.id,c.name),image,thumb,age:c.known===0?null:c.age,style:c.style};
   });
   return {characters,page,total:rows.length,pages:Math.ceil(rows.length/limit)};
  }
  function serve(req,res,pathname){
-  const match=/^\/square-thumb\/([a-zA-Z0-9_-]+)\/([a-f0-9]{64}\.(?:jpe?g|webp|png))\.webp$/.exec(pathname);
+  const match=/^\/square-thumb\/([a-zA-Z0-9_-]+)\/([a-f0-9]{64}\.(?:jpe?g|webp|png))(\.small)?\.webp$/.exec(pathname);
   if(!match)fail(404,'Media not found');
-  const [,id,name]=match;
+  const [,id,name,size=""]=match;
   const row=db.prepare("SELECT c.image FROM characters c LEFT JOIN character_admin a ON a.character_id=c.id WHERE c.id=? AND c.owner_id IS NULL AND COALESCE(a.status,'published')='published'").get(id);
   if(!row||fileName(row.image)!==name||!access.visible(id,null)||community.blocked('character',id)||access.assetRestricted('/assets/cardland/'+name))fail(404,'Media not found');
-  const file=thumbnail(name),stat=fs.statSync(file,{throwIfNoEntry:false});
+  const file=thumbnail(name+size),stat=fs.statSync(file,{throwIfNoEntry:false});
   if(!stat?.isFile())fail(404,'Media not found');
-  const etag='"v1-'+name+'"';
+  const etag='"v1-'+name+size+'"';
   res.setHeader('ETag',etag);
   res.setHeader('Cache-Control','private, no-cache');
   if(req.headers['if-none-match']===etag){res.writeHead(304);return res.end()}
@@ -52,5 +53,10 @@ export function createSquare({db,data,access,community,operations,displayName,di
   if(req.method==='HEAD')return res.end();
   fs.createReadStream(file).on('error',()=>res.destroy()).pipe(res);
  }
- return {list,serve};
+ function preview(c){
+  const name=fileName(c.image);
+  return !c.owner_id&&c.contentRating==='standard'&&name&&fs.existsSync(thumbnail(name))
+   ?'/square-thumb/'+encodeURIComponent(c.id)+'/'+name+'.webp':null;
+ }
+ return {list,serve,preview};
 }

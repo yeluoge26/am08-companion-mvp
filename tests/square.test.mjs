@@ -23,7 +23,11 @@ test('square filters before pagination and rechecks visibility on thumbnail cach
  let hidden=false;
  const svc=createSquare({db,data,access:{allowed:u=>u==='approved',visible:()=>!hidden,restrictedPaths:()=>new Set(),assetRestricted:()=>false},community:{blocked:()=>false},operations:{config:()=>({})},displayName:(_,n)=>'Name '+n,displayTags:s=>s,fail:status=>{throw Error(String(status))}});
  const list=(q,id)=>svc.list(new URLSearchParams(q),id);
+ assert.equal(list('limit=1').characters[0].small,null);
+ writeFileSync(join(data,'square-v1',image+'.small.webp'),'small');
  const first=list('limit=2');
+ assert.ok(first.characters[0].small.endsWith('.small.webp'));
+ assert.equal(svc.preview({id:'2',image:'assets/cardland/'+image,contentRating:'adult'}),null);
  assert.equal(first.total,6);assert.deepEqual(first.characters.map(c=>c.id),['1','8']);
  assert.equal(list('limit=2&page=2').characters[0].id,'9');
  assert.equal(list('','approved').total,7);
@@ -32,6 +36,8 @@ test('square filters before pagination and rechecks visibility on thumbnail cach
  assert.throws(()=>list('limit=999'),/400/);
  const req={headers:{'if-none-match':'"v1-'+image+'"'}},res={setHeader(){},writeHead(code){assert.equal(code,304)},end(){return true}};
  assert.equal(svc.serve(req,res,first.characters[0].thumb),true);
+ assert.equal(svc.serve({headers:{'if-none-match':'"v1-'+image+'.small"'}},res,first.characters[0].small),true);
  hidden=true;
+ assert.throws(()=>svc.serve(req,res,first.characters[0].small),/404/);
  assert.throws(()=>svc.serve(req,res,first.characters[0].thumb),/404/);
 });

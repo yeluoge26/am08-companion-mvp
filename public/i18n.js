@@ -937,7 +937,34 @@ function apply(root=document.body){
 }
 const observer=new MutationObserver(()=>{observer.disconnect();apply();observe()});
 function observe(){observer.observe(document.body,{subtree:true,childList:true,characterData:true})}
-window.CandyI18n={t,apply,get locale(){return language},setLanguage(value){if(!available.includes(value))return;language=value;syncLocale();try{localStorage.setItem('candy-language',value)}catch{}observer.disconnect();apply();observe();window.dispatchEvent(new Event('am08-language'))}};
+const pendingPacks=new Map();
+function loadPack(lang){
+ const url=window.AM08LanguageFiles?.[lang];
+ if(!url||window.AM08Locales?.[lang])return null;
+ if(!pendingPacks.has(lang)){
+  const task=new Promise((resolve,reject)=>{
+   const script=document.createElement('script');
+   script.src=url;script.onload=resolve;script.onerror=reject;
+   document.head.append(script);
+  }).finally(()=>pendingPacks.delete(lang));
+  pendingPacks.set(lang,task);
+ }
+ return pendingPacks.get(lang);
+}
+let switchId=0;
+function activate(value,notify){
+ language=value;syncLocale();
+ if(notify)try{localStorage.setItem('candy-language',value)}catch{}
+ observer.disconnect();apply();observe();
+ if(notify)window.dispatchEvent(new Event('am08-language'));
+}
+const ready=loadPack(language)?.then(()=>activate(language,false),()=>activate('zh-CN',false));
+window.CandyI18n={t,apply,ready,get locale(){return language},async setLanguage(value){
+ if(!available.includes(value))return;
+ const id=++switchId,task=loadPack(value);
+ if(task)try{await task}catch{if(id===switchId)apply();return}
+ if(id===switchId)activate(value,true);
+}};
 document.addEventListener('change',e=>{if(e.target.id==='language-select')window.CandyI18n.setLanguage(e.target.value)});
 apply();observe();
 })();

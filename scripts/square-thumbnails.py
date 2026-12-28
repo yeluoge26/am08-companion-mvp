@@ -33,10 +33,16 @@ for (src,) in paths:
                 img.thumbnail((360, 600), Image.Resampling.LANCZOS)
                 img.save(temp, "WEBP", quality=74, method=3)
                 temp.replace(target)
-        saved += target.stat().st_size
+        mobile = out / (name + ".small.webp")
+        if not mobile.exists():
+            with Image.open(target) as img:
+                img.thumbnail((224, 364), Image.Resampling.LANCZOS)
+                img.save(temp, "WEBP", quality=62, method=4)
+                temp.replace(mobile)
+        saved += mobile.stat().st_size
         count += 1
     except (OSError, ValueError, Image.DecompressionBombError) as exc:
         temp.unlink(missing_ok=True)
         failed += 1
         print(name, type(exc).__name__)
-print("Thumbnails", count, "bytes", saved, "errors", failed)
+print("Mobile thumbnails", count, "bytes", saved, "errors", failed)

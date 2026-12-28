@@ -21,7 +21,7 @@ export function createGuestChat({db,fail,now,id,text,json,limit,clientIP,product
   if(!g)fail(401,'Start a guest session first');if(method!=='GET'&&req.headers['x-guest-csrf']!==g.csrf)fail(403,'Invalid guest CSRF token');
   const sceneMatch=route.match(/^\/api\/guest\/characters\/([^/]+)\/scene$/);if(sceneMatch&&method==='POST')return json(res,200,{scene:await imageScenes.compose({guestId:g.id,characterId:sceneMatch[1]})});
   const match=route.match(/^\/api\/guest\/characters\/([^/]+)(\/messages)?$/);if(!match)fail(404,'Not found');const cid=match[1],raw=visible(cid);
-  if(method==='GET'&&!match[2])return json(res,200,{character:publicCharacter(raw),messages:all('SELECT id,role,content,created FROM guest_messages WHERE guest_id=? AND character_id=? ORDER BY rowid',g.id,cid),access:access(g)});
+  if(method==='GET'&&!match[2])return json(res,200,{csrf:g.csrf,character:publicCharacter(raw),messages:all('SELECT id,role,content,created FROM guest_messages WHERE guest_id=? AND character_id=? ORDER BY rowid',g.id,cid),access:access(g)});
   if(method==='DELETE'&&!match[2]){if(one("SELECT id FROM guest_runs WHERE guest_id=? AND character_id=? AND status='pending'",g.id,cid))fail(409,'Reply is pending');run('DELETE FROM guest_messages WHERE guest_id=? AND character_id=?',g.id,cid);run("UPDATE guest_runs SET content='',message_id=NULL,assistant_id=NULL WHERE guest_id=? AND character_id=?",g.id,cid);return json(res,200,{ok:true,access:access(g)})}
   if(method!=='POST'||!match[2])fail(405,'Method not allowed');
   const config=operations.config();if(!config.chatEnabled||!modelConfig().enabled)fail(503,'AI chat is temporarily unavailable');
