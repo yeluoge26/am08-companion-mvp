@@ -38,11 +38,10 @@ export function webBundles(dir){
   sources[key]=names.map(read).join('\n;\n');
   scripts[key]=js(sources[key]);
  }
- const app=read('app.js');
- const section=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)+1));
- const common=[app.slice(0,app.indexOf('function faq(')),read('site-entry.js'),read('password-ui.js'),read('h5.js'),read('telegram.js'),sources.studio.split('async function page')[0]].join('\n');
- sources.chat+=section('async function chat(','function recovery(')+section('function accessText(','async function render(')+read('relationship-ui.js');
- const adminSource=admin.map(read).join('\n');
+ const app=['app','member-layout','member-router','member-forms','member-actions','member-offline','member-square','member-account','member-chat'].map(f=>read(f+'.js')).join('\n');
+ const common=[read('app.js'),read('member-layout.js'),read('member-square.js'),read('site-entry.js'),read('password-ui.js'),read('h5.js'),read('telegram.js'),sources.studio.split('async function page')[0]].join('\n');
+ sources.chat+=read('member-chat.js')+read('relationship-ui.js');
+ const adminSource=[...admin,...['people','controls','catalog','actions','forms'].map(n=>'admin-'+n+'.js')].map(read).join('\n');
  const [base,system]=readFileSync(join(dir,'locales.js'),'utf8').split('window.AM08System=');
  const dictionaries=JSON.parse(base.slice(base.indexOf('=')+1).trim().replace(/;$/,''));
  const urls={},packs={},adminUrls={};
