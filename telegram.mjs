@@ -31,7 +31,7 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
   if(body.adult!==true)fail(400,choose('请先确认年龄','Hãy xác nhận tuổi trước.','先に年齢をご確認ください。','먼저 나이를 확인하세요.'));
   return account(person,true);
  }
- const app=()=>({text:choose('打开 AM08 小程序','Mở AM08','AM08を開く','AM08 열기'),web_app:{url:origin+'/telegram'}});
+ const app=()=>({text:choose('打开 AM08 小程序','Mở AM08','AM08を開く','AM08 열기'),web_app:{url:origin+'/telegram?v=consent2'}});
  const button=(text,callback_data)=>({text,callback_data});
  async function api(method,body){
   const r=await fetchImpl('https://api.telegram.org/bot'+token+'/'+method,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(35000),redirect:'error'});

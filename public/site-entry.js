@@ -28,7 +28,13 @@ window.SiteEntry=(()=>{
     try{
      if(staticMode){try{sessionStorage.setItem('am08.site-entry.v1','adult')}catch{}}
      else{
-      const r=await fetch('/api/guest/session',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({adult:true})});
+      // Telegram can restore a signed-in session before the first guest cookie exists.
+      const session=await fetch('/api/me',{cache:'no-store'});
+      if(!session.ok)throw Error('Please try again');
+      const {csrf}=await session.json();
+      const headers={'Content-Type':'application/json'};
+      if(csrf)headers['X-CSRF-Token']=csrf;
+      const r=await fetch('/api/guest/session',{method:'POST',headers,body:JSON.stringify({adult:true})});
       if(!r.ok)throw Error((await r.json()).error||'Please try again');
      }
      finish(true);
