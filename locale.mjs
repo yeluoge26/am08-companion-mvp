@@ -13,7 +13,7 @@ export function requestLocale(req){
 }
 export const withLocale=(value,fn)=>context.run(normalizeLocale(value),fn);
 export const locale=()=>context.getStore()||'zh-CN';
-export const choose=(original,vi,ja,ko)=>({vi,ja,ko}[locale()]??original);
+export const choose=(original,vi,ja,ko,en)=>({vi,ja,ko,en}[locale()]??original);
 let packs={},scopedIds=new Set();
 export function loadTranslations(dir){
  try{
@@ -64,5 +64,6 @@ export const sceneRules=original=>choose(original,
 
 export function safetyReply(value){
  if(!['这部分内容不适合继续，我们换个安全的话题吧。','这段回复不适合继续。我们换个安全、让你舒服的话题吧。'].includes(value))return translated(value);
+ if(locale()==='en')return "Let's switch to a safer topic you feel comfortable discussing.";
  return choose(value,'Mình không thể tiếp tục nội dung này. Hãy chuyển sang một chủ đề an toàn mà bạn thấy thoải mái nhé.','この話題はここまでにして、安心して話せる別の話題にしましょう。','이 내용은 여기까지 하고 안전하고 편안한 주제로 바꿔 볼까요?');
 }

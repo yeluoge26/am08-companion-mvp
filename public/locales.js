@@ -7245,7 +7245,7 @@ window.AM08Locales={
   "图片文件": "사진 문서",
   "视频文件": "비디오 파일",
   "语音片段": "음성 부분",
-  "人设中的来源简介与创作补充分开保存；自动生成的人设仍标记为草稿。视频检查使用抽帧，不代表人工逐帧审阅。原 Candy.ai 公开素材路径已停用，历史用户消息保留。": "인공지능의 출처 설명과 창조적 보완은 완전히 보관되며, 자동으로 생성된 인공지션은 여전히 프로젝트로 표시됩니다. 비디오 검사는 스프레이를 사용하여 인공 스프레이 검사를 나타내지 않습니다. 帧 帧 원래 Candy.ai 공개 자료 경로는 중지되었으며 역사적 사용자 메시지가 보존되었습니다.",
+  "人设中的来源简介与创作补充分开保存；自动生成的人设仍标记为草稿。视频检查使用抽帧，不代表人工逐帧审阅。原 Candy.ai 公开素材路径已停用，历史用户消息保留。": "원본 소개와 창작 보완 내용은 별도로 저장됩니다. 자동 생성 설정은 초안으로 표시됩니다. 동영상 검사는 일부 프레임만 추출하며 전체 프레임을 수동 검토한 것은 아닙니다. 기존 Candy.ai 공개 자료 경로는 비활성화되었으며 과거 사용자 메시지는 유지됩니다.",
   "来源 ID": "출처 ID",
   "性别 / 画风": "성별 / 그림",
   "已保存": "보존된",
@@ -8009,5 +8009,1701 @@ window.AM08Locales={
   "Redeem invitation": "Redeem invitation",
   "你": "You",
   "按名称排序": "Sort by name"
+ }
+};
+window.AM08System={
+ "A local character portrait is required": {
+  "zh-CN": "需要本地角色头像",
+  "en": "A local character portrait is required",
+  "vi": "Cần ảnh nhân vật lưu cục bộ",
+  "ja": "ローカルのキャラクター画像が必要です",
+  "ko": "로컬 캐릭터 이미지가 필요합니다"
+ },
+ "A pending or approved request already exists": {
+  "zh-CN": "已有待审或已批准的申请",
+  "en": "A pending or approved request already exists",
+  "vi": "Đã có yêu cầu đang chờ hoặc đã duyệt",
+  "ja": "審査中または承認済みの申請があります",
+  "ko": "검토 중이거나 승인된 신청이 있습니다"
+ },
+ "AI chat is temporarily unavailable": {
+  "zh-CN": "AI 聊天暂不可用",
+  "en": "AI chat is temporarily unavailable",
+  "vi": "Tạm thời không thể trò chuyện với AI",
+  "ja": "現在AIチャットは利用できません",
+  "ko": "현재 AI 채팅을 사용할 수 없습니다"
+ },
+ "AI daily usage budget reached. Please return tomorrow.": {
+  "zh-CN": "今日 AI 预算已用完，请明天再来",
+  "en": "AI daily usage budget reached. Please return tomorrow.",
+  "vi": "Đã hết ngân sách AI hôm nay. Vui lòng quay lại ngày mai.",
+  "ja": "本日のAI利用上限に達しました。明日またお試しください",
+  "ko": "오늘 AI 예산을 모두 사용했습니다. 내일 다시 이용해 주세요"
+ },
+ "AI model cost configuration is required.": {
+  "zh-CN": "请先配置模型成本",
+  "en": "AI model cost configuration is required.",
+  "vi": "Hãy đặt chi phí mô hình AI",
+  "ja": "AIモデルの費用を設定してください",
+  "ko": "AI 모델 비용을 설정하세요"
+ },
+ "AI service is busy. Please retry shortly.": {
+  "zh-CN": "AI 服务繁忙，请稍后重试",
+  "en": "AI service is busy. Please retry shortly.",
+  "vi": "AI đang bận. Thử lại sau.",
+  "ja": "AIが混み合っています。後ほどお試しください",
+  "ko": "AI 서비스가 혼잡합니다. 잠시 후 다시 시도하세요"
+ },
+ "AI service is cooling down. Please retry later.": {
+  "zh-CN": "AI 服务冷却中，请稍后再试",
+  "en": "AI service is cooling down. Please retry later.",
+  "vi": "AI đang tạm nghỉ. Thử lại sau.",
+  "ja": "AIは一時停止中です。少し待ってください",
+  "ko": "AI 서비스가 일시 중지되었습니다. 잠시 후 다시 시도하세요"
+ },
+ "Account unavailable": {
+  "zh-CN": "账号不可用",
+  "en": "Account unavailable",
+  "vi": "Tài khoản không khả dụng",
+  "ja": "アカウントを利用できません",
+  "ko": "계정을 사용할 수 없습니다"
+ },
+ "Action is unavailable": {
+  "zh-CN": "此操作不可用",
+  "en": "Action is unavailable",
+  "vi": "Không thể thực hiện thao tác này",
+  "ja": "この操作はできません",
+  "ko": "이 작업을 수행할 수 없습니다"
+ },
+ "Adult access requires age 22 or older": {
+  "zh-CN": "成人内容仅限年满 22 岁的用户",
+  "en": "Adult access requires age 22 or older",
+  "vi": "Nội dung người lớn chỉ dành cho người từ 22 tuổi",
+  "ja": "成人向けコンテンツは22歳以上限定です",
+  "ko": "성인 콘텐츠는 만 22세 이상만 이용할 수 있습니다"
+ },
+ "Adult classification requires reviewed explicit-content evidence; source R18 flags are insufficient": {
+  "zh-CN": "成人分级需经审核的露骨内容证据，仅有 R18 标签不足以认定",
+  "en": "Adult classification requires reviewed explicit-content evidence; source R18 flags are insufficient",
+  "vi": "Cần bằng chứng về nội dung nhạy cảm đã được xét duyệt. Chỉ nhãn R18 là chưa đủ.",
+  "ja": "成人指定には露骨な内容の審査済み証拠が必要です。R18タグだけでは不十分です",
+  "ko": "성인 분류에는 검토된 노골적 콘텐츠 증거가 필요합니다. R18 태그만으로는 부족합니다"
+ },
+ "Approved reply not found": {
+  "zh-CN": "找不到已批准的回复",
+  "en": "Approved reply not found",
+  "vi": "Không tìm thấy phản hồi đã duyệt",
+  "ja": "承認済みの返信が見つかりません",
+  "ko": "승인된 답변을 찾을 수 없습니다"
+ },
+ "Authenticator code or recovery code required": {
+  "zh-CN": "请输入验证码或恢复码",
+  "en": "Authenticator code or recovery code required",
+  "vi": "Nhập mã xác thực hoặc mã khôi phục",
+  "ja": "認証コードまたはリカバリーコードを入力してください",
+  "ko": "인증 코드 또는 복구 코드를 입력하세요"
+ },
+ "Beta mode is disabled": {
+  "zh-CN": "内测模式已关闭",
+  "en": "Beta mode is disabled",
+  "vi": "Đã tắt chế độ thử nghiệm",
+  "ja": "ベータ版は無効です",
+  "ko": "베타 모드가 꺼져 있습니다"
+ },
+ "Call cancelled while connecting": {
+  "zh-CN": "连接时通话已取消",
+  "en": "Call cancelled while connecting",
+  "vi": "Cuộc gọi bị hủy khi đang kết nối",
+  "ja": "接続中に通話がキャンセルされました",
+  "ko": "연결 도중 통화가 취소되었습니다"
+ },
+ "Call configuration changed": {
+  "zh-CN": "通话配置已更改",
+  "en": "Call configuration changed",
+  "vi": "Cài đặt cuộc gọi đã thay đổi",
+  "ja": "通話設定が変更されました",
+  "ko": "통화 설정이 변경되었습니다"
+ },
+ "Call has ended": {
+  "zh-CN": "通话已结束",
+  "en": "Call has ended",
+  "vi": "Cuộc gọi đã kết thúc",
+  "ja": "通話は終了しました",
+  "ko": "통화가 종료되었습니다"
+ },
+ "Call not found": {
+  "zh-CN": "找不到通话",
+  "en": "Call not found",
+  "vi": "Không tìm thấy cuộc gọi",
+  "ja": "通話が見つかりません",
+  "ko": "통화를 찾을 수 없습니다"
+ },
+ "Call queue is full": {
+  "zh-CN": "通话队列已满",
+  "en": "Call queue is full",
+  "vi": "Hàng chờ cuộc gọi đã đầy",
+  "ja": "通話の待機枠がいっぱいです",
+  "ko": "통화 대기열이 가득 찼습니다"
+ },
+ "Cancelled drafts cannot be edited": {
+  "zh-CN": "已取消的草稿无法编辑",
+  "en": "Cancelled drafts cannot be edited",
+  "vi": "Không thể sửa bản nháp đã hủy",
+  "ja": "キャンセル済みの下書きは編集できません",
+  "ko": "취소된 초안은 수정할 수 없습니다"
+ },
+ "Captured reservation cannot be released": {
+  "zh-CN": "已扣款的预留额度无法释放",
+  "en": "Captured reservation cannot be released",
+  "vi": "Không thể giải phóng khoản tạm giữ đã thu",
+  "ja": "決済済みの確保分は解除できません",
+  "ko": "결제된 예약 금액은 해제할 수 없습니다"
+ },
+ "Chat access required": {
+  "zh-CN": "需要聊天权限",
+  "en": "Chat access required",
+  "vi": "Cần quyền trò chuyện",
+  "ja": "チャット権限が必要です",
+  "ko": "채팅 권한이 필요합니다"
+ },
+ "Chat quota exhausted": {
+  "zh-CN": "聊天额度已用完",
+  "en": "Chat quota exhausted",
+  "vi": "Đã hết lượt trò chuyện",
+  "ja": "チャットの上限に達しました",
+  "ko": "채팅 한도를 모두 사용했습니다"
+ },
+ "Choose 1–12 distinct messages": {
+  "zh-CN": "请选择 1 至 12 条不同的消息",
+  "en": "Choose 1–12 distinct messages",
+  "vi": "Chọn 1–12 tin nhắn khác nhau",
+  "ja": "異なるメッセージを1～12件選択してください",
+  "ko": "서로 다른 메시지를 1~12개 선택하세요"
+ },
+ "Classification changed; reload": {
+  "zh-CN": "分级已更新，请刷新",
+  "en": "Classification changed; reload",
+  "vi": "Phân loại đã đổi. Hãy tải lại.",
+  "ja": "分類が変更されました。再読み込みしてください",
+  "ko": "분류가 변경되었습니다. 새로고침하세요"
+ },
+ "Comment cannot be published while blocked": {
+  "zh-CN": "被限制期间无法发布评论",
+  "en": "Comment cannot be published while blocked",
+  "vi": "Không thể bình luận khi bị chặn",
+  "ja": "制限中はコメントできません",
+  "ko": "차단 중에는 댓글을 작성할 수 없습니다"
+ },
+ "Comment changed; reload first": {
+  "zh-CN": "评论已更改，请刷新",
+  "en": "Comment changed; reload first",
+  "vi": "Bình luận đã đổi. Hãy tải lại.",
+  "ja": "コメントが変更されました。再読み込みしてください",
+  "ko": "댓글이 변경되었습니다. 새로고침하세요"
+ },
+ "Comment matches content safety rules": {
+  "zh-CN": "评论触发了内容安全规则",
+  "en": "Comment matches content safety rules",
+  "vi": "Bình luận vi phạm quy tắc an toàn",
+  "ja": "コメントが安全規則に抵触しました",
+  "ko": "댓글이 안전 규칙에 위배됩니다"
+ },
+ "Comment not found": {
+  "zh-CN": "找不到评论",
+  "en": "Comment not found",
+  "vi": "Không tìm thấy bình luận",
+  "ja": "コメントが見つかりません",
+  "ko": "댓글을 찾을 수 없습니다"
+ },
+ "Comment was removed": {
+  "zh-CN": "评论已删除",
+  "en": "Comment was removed",
+  "vi": "Bình luận đã bị xóa",
+  "ja": "コメントは削除されました",
+  "ko": "댓글이 삭제되었습니다"
+ },
+ "Configure renderer cost and capacity before enabling calls": {
+  "zh-CN": "请先配置渲染服务费用和容量，再开启通话",
+  "en": "Configure renderer cost and capacity before enabling calls",
+  "vi": "Đặt chi phí và công suất kết xuất trước khi bật cuộc gọi",
+  "ja": "通話の有効化前に描画費用と容量を設定してください",
+  "ko": "통화 활성화 전에 렌더링 비용과 용량을 설정하세요"
+ },
+ "Confirm media readiness first": {
+  "zh-CN": "请先确认音视频已就绪",
+  "en": "Confirm media readiness first",
+  "vi": "Hãy xác nhận âm thanh và hình ảnh đã sẵn sàng",
+  "ja": "音声と映像の準備を確認してください",
+  "ko": "오디오 및 비디오 준비 상태를 확인하세요"
+ },
+ "Confirm microphone transcription and digital human processing": {
+  "zh-CN": "请同意语音转写及数字人处理",
+  "en": "Confirm microphone transcription and digital human processing",
+  "vi": "Đồng ý chuyển giọng nói thành văn bản và xử lý bằng người ảo",
+  "ja": "音声の文字起こしとアバター処理に同意してください",
+  "ko": "음성 전사 및 디지털 휴먼 처리에 동의하세요"
+ },
+ "Confirm microphone transcription and speech synthesis": {
+  "zh-CN": "请同意语音转写与语音合成",
+  "en": "Confirm microphone transcription and speech synthesis",
+  "vi": "Đồng ý chuyển giọng nói thành văn bản và tổng hợp giọng nói",
+  "ja": "音声の文字起こしと音声合成に同意してください",
+  "ko": "음성 전사 및 합성에 동의하세요"
+ },
+ "Confirm the displayed per-second price": {
+  "zh-CN": "请确认显示的每秒费率",
+  "en": "Confirm the displayed per-second price",
+  "vi": "Xác nhận mức phí mỗi giây đang hiển thị",
+  "ja": "表示された秒単価を確認してください",
+  "ko": "표시된 초당 요금을 확인하세요"
+ },
+ "Confirm the verification request": {
+  "zh-CN": "请确认核验申请",
+  "en": "Confirm the verification request",
+  "vi": "Xác nhận yêu cầu xác minh",
+  "ja": "確認申請を承認してください",
+  "ko": "인증 요청을 확인하세요"
+ },
+ "Daily call limit reached": {
+  "zh-CN": "已达每日通话上限",
+  "en": "Daily call limit reached",
+  "vi": "Đã đạt giới hạn gọi hôm nay",
+  "ja": "本日の通話上限に達しました",
+  "ko": "오늘 통화 한도에 도달했습니다"
+ },
+ "Daily digital human call limit reached": {
+  "zh-CN": "已达每日数字人通话上限",
+  "en": "Daily digital human call limit reached",
+  "vi": "Đã đạt giới hạn gọi người ảo hôm nay",
+  "ja": "本日のアバター通話上限に達しました",
+  "ko": "오늘 디지털 휴먼 통화 한도에 도달했습니다"
+ },
+ "Digital human budget or renderer is not configured": {
+  "zh-CN": "未配置数字人预算或渲染服务",
+  "en": "Digital human budget or renderer is not configured",
+  "vi": "Chưa đặt ngân sách hoặc dịch vụ kết xuất người ảo",
+  "ja": "アバターの予算または描画サービスが未設定です",
+  "ko": "디지털 휴먼 예산 또는 렌더러가 설정되지 않았습니다"
+ },
+ "Digital human connection failed; please retry later": {
+  "zh-CN": "数字人连接失败，请稍后重试",
+  "en": "Digital human connection failed; please retry later",
+  "vi": "Không kết nối được với người ảo. Hãy thử lại sau.",
+  "ja": "アバターに接続できません。後ほどお試しください",
+  "ko": "디지털 휴먼 연결 실패. 잠시 후 다시 시도하세요"
+ },
+ "Digital human line is already occupied": {
+  "zh-CN": "数字人线路已占用",
+  "en": "Digital human line is already occupied",
+  "vi": "Đường truyền người ảo đang được sử dụng",
+  "ja": "アバター回線は使用中です",
+  "ko": "디지털 휴먼 회선 사용 중입니다"
+ },
+ "Digital human line is busy. Please retry after the current call.": {
+  "zh-CN": "数字人线路忙，请在当前通话结束后重试",
+  "en": "Digital human line is busy. Please retry after the current call.",
+  "vi": "Đường truyền đang bận. Thử lại sau cuộc gọi này.",
+  "ja": "回線が使用中です。通話終了後にお試しください",
+  "ko": "회선이 사용 중입니다. 통화 종료 후 다시 시도하세요"
+ },
+ "Digital human service is not configured": {
+  "zh-CN": "数字人服务未配置",
+  "en": "Digital human service is not configured",
+  "vi": "Chưa cấu hình dịch vụ người ảo",
+  "ja": "アバターサービスが未設定です",
+  "ko": "디지털 휴먼 서비스가 설정되지 않았습니다"
+ },
+ "Digital human service requires HTTPS": {
+  "zh-CN": "数字人服务需要 HTTPS",
+  "en": "Digital human service requires HTTPS",
+  "vi": "Dịch vụ người ảo cần HTTPS",
+  "ja": "アバターにはHTTPSが必要です",
+  "ko": "디지털 휴먼 서비스에는 HTTPS가 필요합니다"
+ },
+ "Digital human session changed": {
+  "zh-CN": "数字人会话已更改",
+  "en": "Digital human session changed",
+  "vi": "Phiên người ảo đã thay đổi",
+  "ja": "アバターセッションが変更されました",
+  "ko": "디지털 휴먼 세션이 변경되었습니다"
+ },
+ "Draft changed; reload first": {
+  "zh-CN": "草稿已变更，请刷新",
+  "en": "Draft changed; reload first",
+  "vi": "Bản nháp đã đổi. Hãy tải lại.",
+  "ja": "下書きが変更されました。再読み込みしてください",
+  "ko": "초안이 변경되었습니다. 새로고침하세요"
+ },
+ "Draft limit reached": {
+  "zh-CN": "草稿数量已达上限",
+  "en": "Draft limit reached",
+  "vi": "Đã đạt giới hạn bản nháp",
+  "ja": "下書き数の上限に達しました",
+  "ko": "초안 개수 한도에 도달했습니다"
+ },
+ "Draft not found": {
+  "zh-CN": "找不到草稿",
+  "en": "Draft not found",
+  "vi": "Không tìm thấy bản nháp",
+  "ja": "下書きが見つかりません",
+  "ko": "초안을 찾을 수 없습니다"
+ },
+ "End your current voice call first": {
+  "zh-CN": "请先结束当前语音通话",
+  "en": "End your current voice call first",
+  "vi": "Hãy kết thúc cuộc gọi thoại hiện tại",
+  "ja": "先に音声通話を終了してください",
+  "ko": "먼저 현재 음성 통화를 종료하세요"
+ },
+ "End your digital human call before deleting your account": {
+  "zh-CN": "注销账号前请先结束数字人通话",
+  "en": "End your digital human call before deleting your account",
+  "vi": "Kết thúc cuộc gọi người ảo trước khi xóa tài khoản",
+  "ja": "アカウント削除前にアバター通話を終了してください",
+  "ko": "계정 삭제 전에 디지털 휴먼 통화를 종료하세요"
+ },
+ "Example matches a content safety rule": {
+  "zh-CN": "示例触发内容安全规则",
+  "en": "Example matches a content safety rule",
+  "vi": "Ví dụ vi phạm quy tắc an toàn",
+  "ja": "例文が安全規則に抵触しました",
+  "ko": "예시가 안전 규칙에 위배됩니다"
+ },
+ "Example roles must alternate": {
+  "zh-CN": "示例必须交替发言",
+  "en": "Example roles must alternate",
+  "vi": "Ví dụ phải luân phiên người nói",
+  "ja": "例文では話者を交互にしてください",
+  "ko": "예시의 화자를 번갈아 지정하세요"
+ },
+ "Feature disabled": {
+  "zh-CN": "功能已关闭",
+  "en": "Feature disabled",
+  "vi": "Tính năng đã tắt",
+  "ja": "機能は無効です",
+  "ko": "기능이 꺼져 있습니다"
+ },
+ "Feedback changed. Reload and retry.": {
+  "zh-CN": "反馈已更改，请刷新后重试",
+  "en": "Feedback changed. Reload and retry.",
+  "vi": "Phản hồi đã đổi. Tải lại và thử lại.",
+  "ja": "フィードバックが変更されました。再読み込みしてください",
+  "ko": "피드백이 변경되었습니다. 새로고침하세요"
+ },
+ "Feedback not found": {
+  "zh-CN": "找不到反馈",
+  "en": "Feedback not found",
+  "vi": "Không tìm thấy phản hồi",
+  "ja": "フィードバックが見つかりません",
+  "ko": "피드백을 찾을 수 없습니다"
+ },
+ "Free message limit reached. Redeem an invitation to continue.": {
+  "zh-CN": "免费消息已用完，请兑换邀请码继续",
+  "en": "Free message limit reached. Redeem an invitation to continue.",
+  "vi": "Đã hết lượt miễn phí. Nhập mã mời để tiếp tục.",
+  "ja": "無料枠を使い切りました。招待コードを入力してください",
+  "ko": "무료 메시지를 모두 사용했습니다. 초대 코드를 입력하세요"
+ },
+ "Guest limit reached. Register or sign in to continue.": {
+  "zh-CN": "访客额度已用完，请注册或登录继续",
+  "en": "Guest limit reached. Register or sign in to continue.",
+  "vi": "Đã hết lượt dùng thử. Đăng ký hoặc đăng nhập để tiếp tục.",
+  "ja": "ゲスト枠を使い切りました。登録またはログインしてください",
+  "ko": "게스트 한도를 모두 사용했습니다. 가입하거나 로그인하세요"
+ },
+ "Guest scenes cannot use member conversations": {
+  "zh-CN": "访客场景无法使用会员对话",
+  "en": "Guest scenes cannot use member conversations",
+  "vi": "Khách không thể dùng hội thoại của thành viên",
+  "ja": "ゲストは会員の会話を使用できません",
+  "ko": "게스트는 회원 대화를 사용할 수 없습니다"
+ },
+ "Idempotency key required": {
+  "zh-CN": "需要幂等键",
+  "en": "Idempotency key required",
+  "vi": "Cần khóa chống xử lý trùng",
+  "ja": "冪等性キーが必要です",
+  "ko": "멱등성 키가 필요합니다"
+ },
+ "Invalid access preference": {
+  "zh-CN": "访问偏好无效",
+  "en": "Invalid access preference",
+  "vi": "Tùy chọn truy cập không hợp lệ",
+  "ja": "アクセス設定が無効です",
+  "ko": "접근 설정 오류"
+ },
+ "Invalid appeal decision": {
+  "zh-CN": "申诉决定无效",
+  "en": "Invalid appeal decision",
+  "vi": "Quyết định khiếu nại không hợp lệ",
+  "ja": "異議申立ての判断が無効です",
+  "ko": "이의 신청 결정 오류"
+ },
+ "Invalid authenticator code": {
+  "zh-CN": "验证码无效",
+  "en": "Invalid authenticator code",
+  "vi": "Mã xác thực không hợp lệ",
+  "ja": "認証コードが無効です",
+  "ko": "인증 코드 오류"
+ },
+ "Invalid budget configuration": {
+  "zh-CN": "预算配置无效",
+  "en": "Invalid budget configuration",
+  "vi": "Cấu hình ngân sách không hợp lệ",
+  "ja": "予算設定が無効です",
+  "ko": "예산 설정 오류"
+ },
+ "Invalid call duration": {
+  "zh-CN": "通话时长无效",
+  "en": "Invalid call duration",
+  "vi": "Thời lượng gọi không hợp lệ",
+  "ja": "通話時間が無効です",
+  "ko": "통화 시간 오류"
+ },
+ "Invalid classification": {
+  "zh-CN": "分级无效",
+  "en": "Invalid classification",
+  "vi": "Phân loại không hợp lệ",
+  "ja": "分類が無効です",
+  "ko": "분류 오류"
+ },
+ "Invalid comment filter": {
+  "zh-CN": "评论筛选无效",
+  "en": "Invalid comment filter",
+  "vi": "Bộ lọc bình luận không hợp lệ",
+  "ja": "コメントフィルターが無効です",
+  "ko": "댓글 필터 오류"
+ },
+ "Invalid concurrency": {
+  "zh-CN": "并发数无效",
+  "en": "Invalid concurrency",
+  "vi": "Số tác vụ đồng thời không hợp lệ",
+  "ja": "同時実行数が無効です",
+  "ko": "동시 처리 수 오류"
+ },
+ "Invalid date of birth": {
+  "zh-CN": "出生日期无效",
+  "en": "Invalid date of birth",
+  "vi": "Ngày sinh không hợp lệ",
+  "ja": "生年月日が無効です",
+  "ko": "생년월일 오류"
+ },
+ "Invalid decision": {
+  "zh-CN": "处理决定无效",
+  "en": "Invalid decision",
+  "vi": "Quyết định không hợp lệ",
+  "ja": "判断が無効です",
+  "ko": "결정 오류"
+ },
+ "Invalid digital human service response": {
+  "zh-CN": "数字人服务响应无效",
+  "en": "Invalid digital human service response",
+  "vi": "Phản hồi dịch vụ người ảo không hợp lệ",
+  "ja": "アバターの応答が無効です",
+  "ko": "디지털 휴먼 응답 오류"
+ },
+ "Invalid feature configuration": {
+  "zh-CN": "功能配置无效",
+  "en": "Invalid feature configuration",
+  "vi": "Cấu hình tính năng không hợp lệ",
+  "ja": "機能設定が無効です",
+  "ko": "기능 설정 오류"
+ },
+ "Invalid feedback category": {
+  "zh-CN": "反馈类别无效",
+  "en": "Invalid feedback category",
+  "vi": "Loại phản hồi không hợp lệ",
+  "ja": "フィードバック分類が無効です",
+  "ko": "피드백 유형 오류"
+ },
+ "Invalid feedback status": {
+  "zh-CN": "反馈状态无效",
+  "en": "Invalid feedback status",
+  "vi": "Trạng thái phản hồi không hợp lệ",
+  "ja": "フィードバック状態が無効です",
+  "ko": "피드백 상태 오류"
+ },
+ "Invalid guest CSRF token": {
+  "zh-CN": "访客 CSRF 令牌无效",
+  "en": "Invalid guest CSRF token",
+  "vi": "Mã CSRF của khách không hợp lệ",
+  "ja": "ゲストCSRFトークンが無効です",
+  "ko": "게스트 CSRF 토큰 오류"
+ },
+ "Invalid image settings": {
+  "zh-CN": "图片设置无效",
+  "en": "Invalid image settings",
+  "vi": "Cài đặt ảnh không hợp lệ",
+  "ja": "画像設定が無効です",
+  "ko": "이미지 설정 오류"
+ },
+ "Invalid invitation expiry": {
+  "zh-CN": "邀请码有效期无效",
+  "en": "Invalid invitation expiry",
+  "vi": "Hạn mã mời không hợp lệ",
+  "ja": "招待コードの期限が無効です",
+  "ko": "초대 코드 만료일 오류"
+ },
+ "Invalid invitation fields": {
+  "zh-CN": "邀请码字段无效",
+  "en": "Invalid invitation fields",
+  "vi": "Trường mã mời không hợp lệ",
+  "ja": "招待コード項目が無効です",
+  "ko": "초대 코드 항목 오류"
+ },
+ "Invalid invitation status": {
+  "zh-CN": "邀请码状态无效",
+  "en": "Invalid invitation status",
+  "vi": "Trạng thái mã mời không hợp lệ",
+  "ja": "招待コード状態が無効です",
+  "ko": "초대 코드 상태 오류"
+ },
+ "Invalid or previously used authenticator code": {
+  "zh-CN": "验证码无效或已使用",
+  "en": "Invalid or previously used authenticator code",
+  "vi": "Mã xác thực không hợp lệ hoặc đã dùng",
+  "ja": "認証コードが無効または使用済みです",
+  "ko": "인증 코드가 잘못되었거나 이미 사용되었습니다"
+ },
+ "Invalid orientation": {
+  "zh-CN": "性取向无效",
+  "en": "Invalid orientation",
+  "vi": "Xu hướng tính dục không hợp lệ",
+  "ja": "性的指向が無効です",
+  "ko": "성적 지향 오류"
+ },
+ "Invalid page": {
+  "zh-CN": "页码无效",
+  "en": "Invalid page",
+  "vi": "Số trang không hợp lệ",
+  "ja": "ページ番号が無効です",
+  "ko": "페이지 번호 오류"
+ },
+ "Invalid persona fields": {
+  "zh-CN": "人设字段无效",
+  "en": "Invalid persona fields",
+  "vi": "Trường thiết lập nhân vật không hợp lệ",
+  "ja": "人物設定項目が無効です",
+  "ko": "캐릭터 설정 항목 오류"
+ },
+ "Invalid persona status": {
+  "zh-CN": "人设状态无效",
+  "en": "Invalid persona status",
+  "vi": "Trạng thái nhân vật không hợp lệ",
+  "ja": "人物設定の状態が無効です",
+  "ko": "캐릭터 설정 상태 오류"
+ },
+ "Invalid preparation status": {
+  "zh-CN": "准备状态无效",
+  "en": "Invalid preparation status",
+  "vi": "Trạng thái chuẩn bị không hợp lệ",
+  "ja": "準備状況が無効です",
+  "ko": "준비 상태 오류"
+ },
+ "Invalid preview state": {
+  "zh-CN": "预览状态无效",
+  "en": "Invalid preview state",
+  "vi": "Trạng thái xem trước không hợp lệ",
+  "ja": "プレビュー状態が無効です",
+  "ko": "미리보기 상태 오류"
+ },
+ "Invalid queue filter": {
+  "zh-CN": "队列筛选无效",
+  "en": "Invalid queue filter",
+  "vi": "Bộ lọc hàng chờ không hợp lệ",
+  "ja": "キューフィルターが無効です",
+  "ko": "대기열 필터 오류"
+ },
+ "Invalid recording": {
+  "zh-CN": "录音无效",
+  "en": "Invalid recording",
+  "vi": "Bản ghi âm không hợp lệ",
+  "ja": "録音が無効です",
+  "ko": "녹음 오류"
+ },
+ "Invalid relationship prompt": {
+  "zh-CN": "关系提示词无效",
+  "en": "Invalid relationship prompt",
+  "vi": "Lời nhắc quan hệ không hợp lệ",
+  "ja": "関係性プロンプトが無効です",
+  "ko": "관계 프롬프트 오류"
+ },
+ "Invalid report target": {
+  "zh-CN": "举报对象无效",
+  "en": "Invalid report target",
+  "vi": "Đối tượng báo cáo không hợp lệ",
+  "ja": "通報対象が無効です",
+  "ko": "신고 대상 오류"
+ },
+ "Invalid reservation units": {
+  "zh-CN": "预留单位无效",
+  "en": "Invalid reservation units",
+  "vi": "Đơn vị tạm giữ không hợp lệ",
+  "ja": "確保単位が無効です",
+  "ko": "예약 단위 오류"
+ },
+ "Invalid review action": {
+  "zh-CN": "审核操作无效",
+  "en": "Invalid review action",
+  "vi": "Thao tác duyệt không hợp lệ",
+  "ja": "審査操作が無効です",
+  "ko": "검토 작업 오류"
+ },
+ "Invalid review status": {
+  "zh-CN": "审核状态无效",
+  "en": "Invalid review status",
+  "vi": "Trạng thái duyệt không hợp lệ",
+  "ja": "審査状態が無効です",
+  "ko": "검토 상태 오류"
+ },
+ "Invalid rule scope": {
+  "zh-CN": "规则范围无效",
+  "en": "Invalid rule scope",
+  "vi": "Phạm vi quy tắc không hợp lệ",
+  "ja": "ルール範囲が無効です",
+  "ko": "규칙 범위 오류"
+ },
+ "Invalid sample decision": {
+  "zh-CN": "样本决定无效",
+  "en": "Invalid sample decision",
+  "vi": "Kết quả duyệt mẫu không hợp lệ",
+  "ja": "サンプル判定が無効です",
+  "ko": "샘플 판정 오류"
+ },
+ "Invalid scene context": {
+  "zh-CN": "场景上下文无效",
+  "en": "Invalid scene context",
+  "vi": "Ngữ cảnh không hợp lệ",
+  "ja": "シーンの文脈が無効です",
+  "ko": "장면 맥락 오류"
+ },
+ "Invalid settlement": {
+  "zh-CN": "结算无效",
+  "en": "Invalid settlement",
+  "vi": "Quyết toán không hợp lệ",
+  "ja": "精算が無効です",
+  "ko": "정산 오류"
+ },
+ "Invalid speech audio": {
+  "zh-CN": "语音音频无效",
+  "en": "Invalid speech audio",
+  "vi": "Âm thanh không hợp lệ",
+  "ja": "音声が無効です",
+  "ko": "음성 오류"
+ },
+ "Invalid text length": {
+  "zh-CN": "文本长度无效",
+  "en": "Invalid text length",
+  "vi": "Độ dài văn bản không hợp lệ",
+  "ja": "文字数が無効です",
+  "ko": "텍스트 길이 오류"
+ },
+ "Invalid transcription response": {
+  "zh-CN": "转写响应无效",
+  "en": "Invalid transcription response",
+  "vi": "Kết quả phiên âm không hợp lệ",
+  "ja": "文字起こし結果が無効です",
+  "ko": "음성 인식 결과 오류"
+ },
+ "Invitation code is unavailable": {
+  "zh-CN": "邀请码不可用",
+  "en": "Invitation code is unavailable",
+  "vi": "Mã mời không khả dụng",
+  "ja": "招待コードは利用できません",
+  "ko": "초대 코드를 사용할 수 없습니다"
+ },
+ "Invitation not found": {
+  "zh-CN": "找不到邀请码",
+  "en": "Invitation not found",
+  "vi": "Không tìm thấy mã mời",
+  "ja": "招待コードが見つかりません",
+  "ko": "초대 코드를 찾을 수 없습니다"
+ },
+ "Media not found": {
+  "zh-CN": "找不到媒体",
+  "en": "Media not found",
+  "vi": "Không tìm thấy tệp đa phương tiện",
+  "ja": "メディアが見つかりません",
+  "ko": "미디어를 찾을 수 없습니다"
+ },
+ "Message blocked by safety rules. No quota used.": {
+  "zh-CN": "消息被安全规则拦截，未扣额度",
+  "en": "Message blocked by safety rules. No quota used.",
+  "vi": "Tin nhắn bị chặn vì an toàn. Không trừ lượt.",
+  "ja": "安全規則によりブロックしました。利用枠は消費されません",
+  "ko": "안전 규칙으로 차단되었습니다. 한도는 차감되지 않습니다"
+ },
+ "Message not found": {
+  "zh-CN": "找不到消息",
+  "en": "Message not found",
+  "vi": "Không tìm thấy tin nhắn",
+  "ja": "メッセージが見つかりません",
+  "ko": "메시지를 찾을 수 없습니다"
+ },
+ "Messages must belong to this conversation": {
+  "zh-CN": "只能选择本对话的消息",
+  "en": "Messages must belong to this conversation",
+  "vi": "Chỉ chọn tin nhắn trong cuộc trò chuyện này",
+  "ja": "この会話のメッセージのみ選択できます",
+  "ko": "현재 대화의 메시지만 선택하세요"
+ },
+ "Not found": {
+  "zh-CN": "未找到",
+  "en": "Not found",
+  "vi": "Không tìm thấy",
+  "ja": "見つかりません",
+  "ko": "찾을 수 없습니다"
+ },
+ "Only completed replies earn experience": {
+  "zh-CN": "仅完整回复可获得经验",
+  "en": "Only completed replies earn experience",
+  "vi": "Chỉ câu trả lời hoàn tất mới nhận kinh nghiệm",
+  "ja": "返信完了時のみ経験値を獲得できます",
+  "ko": "답변이 완료되어야 경험치를 받습니다"
+ },
+ "Only pending requests can be approved": {
+  "zh-CN": "只能批准待审申请",
+  "en": "Only pending requests can be approved",
+  "vi": "Chỉ duyệt được yêu cầu đang chờ",
+  "ja": "審査待ちの申請のみ承認できます",
+  "ko": "대기 중인 신청만 승인할 수 있습니다"
+ },
+ "Output scope requires import version 3": {
+  "zh-CN": "输出规则需要导入格式第 3 版",
+  "en": "Output scope requires import version 3",
+  "vi": "Quy tắc đầu ra cần định dạng nhập phiên bản 3",
+  "ja": "出力ルールのインポートには形式第3版が必要です",
+  "ko": "출력 규칙은 가져오기 형식 버전 3이 필요합니다"
+ },
+ "Password changed. Sign in again.": {
+  "zh-CN": "密码已修改，请重新登录",
+  "en": "Password changed. Sign in again.",
+  "vi": "Mật khẩu đã đổi. Hãy đăng nhập lại.",
+  "ja": "パスワードが変更されました。再ログインしてください",
+  "ko": "비밀번호가 변경되었습니다. 다시 로그인하세요"
+ },
+ "Platform daily call budget reached": {
+  "zh-CN": "平台今日通话预算已用完",
+  "en": "Platform daily call budget reached",
+  "vi": "Đã hết ngân sách cuộc gọi trong ngày của nền tảng",
+  "ja": "本日の全体通話予算に達しました",
+  "ko": "오늘 플랫폼 통화 예산을 모두 사용했습니다"
+ },
+ "Portrait not found": {
+  "zh-CN": "找不到头像",
+  "en": "Portrait not found",
+  "vi": "Không tìm thấy ảnh đại diện",
+  "ja": "プロフィール画像が見つかりません",
+  "ko": "프로필 이미지를 찾을 수 없습니다"
+ },
+ "Preparation record changed": {
+  "zh-CN": "准备记录已更改",
+  "en": "Preparation record changed",
+  "vi": "Hồ sơ chuẩn bị đã đổi",
+  "ja": "準備記録が変更されました",
+  "ko": "준비 기록이 변경되었습니다"
+ },
+ "Preparation record not found": {
+  "zh-CN": "找不到准备记录",
+  "en": "Preparation record not found",
+  "vi": "Không tìm thấy hồ sơ chuẩn bị",
+  "ja": "準備記録が見つかりません",
+  "ko": "준비 기록을 찾을 수 없습니다"
+ },
+ "Preview changed; reload first": {
+  "zh-CN": "预览已更改，请刷新",
+  "en": "Preview changed; reload first",
+  "vi": "Bản xem trước đã đổi. Hãy tải lại.",
+  "ja": "プレビューが変更されました。再読み込みしてください",
+  "ko": "미리보기가 변경되었습니다. 새로고침하세요"
+ },
+ "Preview not found": {
+  "zh-CN": "找不到预览",
+  "en": "Preview not found",
+  "vi": "Không tìm thấy bản xem trước",
+  "ja": "プレビューが見つかりません",
+  "ko": "미리보기를 찾을 수 없습니다"
+ },
+ "Purchases are disabled during beta": {
+  "zh-CN": "内测期间暂停购买",
+  "en": "Purchases are disabled during beta",
+  "vi": "Tạm ngừng mua trong giai đoạn thử nghiệm",
+  "ja": "ベータ期間中は購入できません",
+  "ko": "베타 기간에는 구매할 수 없습니다"
+ },
+ "Record completed age verification": {
+  "zh-CN": "请记录已完成的年龄核验",
+  "en": "Record completed age verification",
+  "vi": "Ghi nhận việc đã xác minh tuổi",
+  "ja": "年齢確認の完了を記録してください",
+  "ko": "연령 인증 완료를 기록하세요"
+ },
+ "Recording exceeds 2 MB": {
+  "zh-CN": "录音超过 2 MB",
+  "en": "Recording exceeds 2 MB",
+  "vi": "Bản ghi âm vượt quá 2 MB",
+  "ja": "録音が2 MBを超えています",
+  "ko": "녹음이 2 MB를 초과합니다"
+ },
+ "Renderer character image binding could not be verified": {
+  "zh-CN": "无法验证渲染服务绑定的角色形象",
+  "en": "Renderer character image binding could not be verified",
+  "vi": "Không xác minh được ảnh nhân vật liên kết với bộ kết xuất",
+  "ja": "描画サービスのキャラクター画像連携を確認できません",
+  "ko": "렌더러에 연결된 캐릭터 이미지를 확인할 수 없습니다"
+ },
+ "Renderer is not active": {
+  "zh-CN": "渲染服务未启动",
+  "en": "Renderer is not active",
+  "vi": "Bộ kết xuất chưa chạy",
+  "ja": "描画サービスが起動していません",
+  "ko": "렌더러가 실행되지 않았습니다"
+ },
+ "Reply is pending": {
+  "zh-CN": "正在等待回复",
+  "en": "Reply is pending",
+  "vi": "Đang chờ trả lời",
+  "ja": "返信待ちです",
+  "ko": "답변 대기 중"
+ },
+ "Reply no longer available": {
+  "zh-CN": "回复已不可用",
+  "en": "Reply no longer available",
+  "vi": "Câu trả lời không còn khả dụng",
+  "ja": "返信は利用できなくなりました",
+  "ko": "더 이상 답변을 사용할 수 없습니다"
+ },
+ "Reply too long for speech": {
+  "zh-CN": "回复过长，无法朗读",
+  "en": "Reply too long for speech",
+  "vi": "Câu trả lời quá dài để đọc",
+  "ja": "返信が長すぎて読み上げられません",
+  "ko": "답변이 너무 길어 읽을 수 없습니다"
+ },
+ "Report not found": {
+  "zh-CN": "找不到举报",
+  "en": "Report not found",
+  "vi": "Không tìm thấy báo cáo",
+  "ja": "通報が見つかりません",
+  "ko": "신고를 찾을 수 없습니다"
+ },
+ "Request changed; reload": {
+  "zh-CN": "申请已更改，请刷新",
+  "en": "Request changed; reload",
+  "vi": "Yêu cầu đã đổi. Hãy tải lại.",
+  "ja": "申請が変更されました。再読み込みしてください",
+  "ko": "신청이 변경되었습니다. 새로고침하세요"
+ },
+ "Request not found": {
+  "zh-CN": "找不到申请",
+  "en": "Request not found",
+  "vi": "Không tìm thấy yêu cầu",
+  "ja": "申請が見つかりません",
+  "ko": "신청을 찾을 수 없습니다"
+ },
+ "Reservation cannot cover settlement": {
+  "zh-CN": "冻结额度不足以结算",
+  "en": "Reservation cannot cover settlement",
+  "vi": "Khoản tạm giữ không đủ để quyết toán",
+  "ja": "確保額が精算額に足りません",
+  "ko": "예약 금액이 정산액보다 적습니다"
+ },
+ "Reservation is no longer active": {
+  "zh-CN": "冻结额度已失效",
+  "en": "Reservation is no longer active",
+  "vi": "Khoản tạm giữ đã hết hiệu lực",
+  "ja": "確保分が失効しました",
+  "ko": "예약 금액이 만료되었습니다"
+ },
+ "Reservation not found": {
+  "zh-CN": "找不到冻结记录",
+  "en": "Reservation not found",
+  "vi": "Không tìm thấy khoản tạm giữ",
+  "ja": "確保記録が見つかりません",
+  "ko": "예약 기록을 찾을 수 없습니다"
+ },
+ "Retired media": {
+  "zh-CN": "媒体已下架",
+  "en": "Retired media",
+  "vi": "Nội dung đã gỡ",
+  "ja": "メディアは公開終了しました",
+  "ko": "미디어 게시가 종료되었습니다"
+ },
+ "Sample review changed": {
+  "zh-CN": "样本审核已更改",
+  "en": "Sample review changed",
+  "vi": "Kết quả duyệt mẫu đã đổi",
+  "ja": "サンプル審査が変更されました",
+  "ko": "샘플 검토가 변경되었습니다"
+ },
+ "Self approval is prohibited": {
+  "zh-CN": "禁止自行审批",
+  "en": "Self approval is prohibited",
+  "vi": "Không được tự phê duyệt",
+  "ja": "自己承認は禁止されています",
+  "ko": "본인 승인은 금지됩니다"
+ },
+ "Settlement mismatch": {
+  "zh-CN": "结算不一致",
+  "en": "Settlement mismatch",
+  "vi": "Quyết toán không khớp",
+  "ja": "精算額が一致しません",
+  "ko": "정산이 일치하지 않습니다"
+ },
+ "Snippet limit reached": {
+  "zh-CN": "片段已达上限",
+  "en": "Snippet limit reached",
+  "vi": "Đã đạt giới hạn đoạn chat",
+  "ja": "会話抜粋の上限に達しました",
+  "ko": "대화 발췌 한도에 도달했습니다"
+ },
+ "Snippet not found": {
+  "zh-CN": "找不到片段",
+  "en": "Snippet not found",
+  "vi": "Không tìm thấy đoạn chat",
+  "ja": "会話抜粋が見つかりません",
+  "ko": "대화 발췌를 찾을 수 없습니다"
+ },
+ "Start a guest session first": {
+  "zh-CN": "请先启动访客会话",
+  "en": "Start a guest session first",
+  "vi": "Hãy bắt đầu phiên khách",
+  "ja": "ゲストセッションを開始してください",
+  "ko": "게스트 세션을 먼저 시작하세요"
+ },
+ "Start a new authenticator setup": {
+  "zh-CN": "请重新设置验证器",
+  "en": "Start a new authenticator setup",
+  "vi": "Thiết lập lại ứng dụng xác thực",
+  "ja": "認証アプリを再設定してください",
+  "ko": "인증 앱을 다시 설정하세요"
+ },
+ "Two-factor authentication is already enabled": {
+  "zh-CN": "双重验证已开启",
+  "en": "Two-factor authentication is already enabled",
+  "vi": "Đã bật xác thực hai bước",
+  "ja": "二段階認証は有効です",
+  "ko": "2단계 인증이 켜져 있습니다"
+ },
+ "Unavailable": {
+  "zh-CN": "暂不可用",
+  "en": "Unavailable",
+  "vi": "Tạm thời không khả dụng",
+  "ja": "現在利用できません",
+  "ko": "현재 이용할 수 없습니다"
+ },
+ "Unknown call action": {
+  "zh-CN": "未知通话操作",
+  "en": "Unknown call action",
+  "vi": "Thao tác gọi không xác định",
+  "ja": "不明な通話操作",
+  "ko": "알 수 없는 통화 작업"
+ },
+ "Unknown security action": {
+  "zh-CN": "未知安全操作",
+  "en": "Unknown security action",
+  "vi": "Thao tác bảo mật không xác định",
+  "ja": "不明なセキュリティ操作",
+  "ko": "알 수 없는 보안 작업"
+ },
+ "Unknown voice action": {
+  "zh-CN": "未知语音操作",
+  "en": "Unknown voice action",
+  "vi": "Thao tác thoại không xác định",
+  "ja": "不明な音声操作",
+  "ko": "알 수 없는 음성 작업"
+ },
+ "Unsupported digital human room": {
+  "zh-CN": "不支持此数字人房间",
+  "en": "Unsupported digital human room",
+  "vi": "Phòng người ảo không được hỗ trợ",
+  "ja": "非対応のアバタールームです",
+  "ko": "지원되지 않는 디지털 휴먼 방입니다"
+ },
+ "Unsupported recording format": {
+  "zh-CN": "不支持此录音格式",
+  "en": "Unsupported recording format",
+  "vi": "Định dạng ghi âm không được hỗ trợ",
+  "ja": "非対応の録音形式です",
+  "ko": "지원하지 않는 녹음 형식입니다"
+ },
+ "Use 1–6 complete example exchanges": {
+  "zh-CN": "请填写 1 至 6 轮完整对话",
+  "en": "Use 1–6 complete example exchanges",
+  "vi": "Nhập 1–6 lượt hỏi đáp đầy đủ",
+  "ja": "会話を1～6往復入力してください",
+  "ko": "완전한 대화 1~6쌍을 입력하세요"
+ },
+ "Use a new call request after an expired reservation": {
+  "zh-CN": "冻结已过期，请重新发起通话",
+  "en": "Use a new call request after an expired reservation",
+  "vi": "Khoản tạm giữ đã hết hạn. Hãy gọi lại.",
+  "ja": "確保期限が切れました。通話をかけ直してください",
+  "ko": "예약이 만료되었습니다. 다시 전화하세요"
+ },
+ "Verified age must be 22 or older": {
+  "zh-CN": "核验年龄须满 22 岁",
+  "en": "Verified age must be 22 or older",
+  "vi": "Tuổi đã xác minh phải từ 22 trở lên",
+  "ja": "確認済みの年齢が22歳以上である必要があります",
+  "ko": "인증된 나이가 만 22세 이상이어야 합니다"
+ },
+ "Verified approval required": {
+  "zh-CN": "需要通过核验审批",
+  "en": "Verified approval required",
+  "vi": "Cần được xác minh và phê duyệt",
+  "ja": "確認と承認が必要です",
+  "ko": "인증 승인이 필요합니다"
+ },
+ "Verified birthday differs; reject and request correction": {
+  "zh-CN": "核验生日不一致，请驳回并要求更正",
+  "en": "Verified birthday differs; reject and request correction",
+  "vi": "Ngày sinh không khớp. Từ chối và yêu cầu sửa.",
+  "ja": "生年月日が一致しません。却下して修正を依頼してください",
+  "ko": "생년월일이 다릅니다. 반려 후 수정을 요청하세요"
+ },
+ "Voice call ended": {
+  "zh-CN": "语音通话已结束",
+  "en": "Voice call ended",
+  "vi": "Cuộc gọi thoại đã kết thúc",
+  "ja": "音声通話は終了しました",
+  "ko": "음성 통화가 종료되었습니다"
+ },
+ "Voice call not found": {
+  "zh-CN": "找不到语音通话",
+  "en": "Voice call not found",
+  "vi": "Không tìm thấy cuộc gọi thoại",
+  "ja": "音声通話が見つかりません",
+  "ko": "음성 통화를 찾을 수 없습니다"
+ },
+ "Voice provider unavailable": {
+  "zh-CN": "语音供应商暂不可用",
+  "en": "Voice provider unavailable",
+  "vi": "Nhà cung cấp giọng nói tạm ngừng dịch vụ",
+  "ja": "音声プロバイダーを利用できません",
+  "ko": "음성 제공업체를 이용할 수 없습니다"
+ },
+ "Voice request already in progress": {
+  "zh-CN": "语音请求处理中",
+  "en": "Voice request already in progress",
+  "vi": "Đang xử lý yêu cầu thoại",
+  "ja": "音声リクエストを処理中です",
+  "ko": "음성 요청 처리 중입니다"
+ },
+ "Voice request failed; please retry": {
+  "zh-CN": "语音请求失败，请重试",
+  "en": "Voice request failed; please retry",
+  "vi": "Yêu cầu thoại thất bại. Hãy thử lại.",
+  "ja": "音声リクエストに失敗しました。再試行してください",
+  "ko": "음성 요청에 실패했습니다. 다시 시도하세요"
+ },
+ "Voice response too large": {
+  "zh-CN": "语音响应过大",
+  "en": "Voice response too large",
+  "vi": "Phản hồi âm thanh quá lớn",
+  "ja": "音声応答が大きすぎます",
+  "ko": "음성 응답이 너무 큽니다"
+ },
+ "Voice service busy; please retry": {
+  "zh-CN": "语音服务繁忙，请重试",
+  "en": "Voice service busy; please retry",
+  "vi": "Dịch vụ thoại đang bận. Hãy thử lại.",
+  "ja": "音声サービスが混み合っています。再試行してください",
+  "ko": "음성 서비스가 혼잡합니다. 다시 시도하세요"
+ },
+ "Voice service requires HTTPS": {
+  "zh-CN": "语音服务需要 HTTPS",
+  "en": "Voice service requires HTTPS",
+  "vi": "Dịch vụ thoại cần HTTPS",
+  "ja": "音声サービスにはHTTPSが必要です",
+  "ko": "음성 서비스에는 HTTPS가 필요합니다"
+ },
+ "Voice service unavailable": {
+  "zh-CN": "语音服务暂不可用",
+  "en": "Voice service unavailable",
+  "vi": "Dịch vụ thoại tạm thời không khả dụng",
+  "ja": "音声サービスを利用できません",
+  "ko": "음성 서비스를 사용할 수 없습니다"
+ },
+ "Wait until the call connects": {
+  "zh-CN": "请等待通话接通",
+  "en": "Wait until the call connects",
+  "vi": "Vui lòng chờ kết nối",
+  "ja": "通話の接続をお待ちください",
+  "ko": "통화가 연결될 때까지 기다리세요"
+ },
+ "You already have an active or queued call": {
+  "zh-CN": "已有进行中或排队中的通话",
+  "en": "You already have an active or queued call",
+  "vi": "Bạn đang gọi hoặc xếp hàng",
+  "ja": "通話中または待機中です",
+  "ko": "이미 통화 중이거나 대기 중입니다"
+ },
+ "Invalid capacity": {
+  "zh-CN": "配置无效 · capacity",
+  "en": "Invalid capacity",
+  "vi": "Cấu hình không hợp lệ · capacity",
+  "ja": "設定が無効です · capacity",
+  "ko": "설정 오류 · capacity"
+ },
+ "Invalid maxSeconds": {
+  "zh-CN": "配置无效 · maxSeconds",
+  "en": "Invalid maxSeconds",
+  "vi": "Cấu hình không hợp lệ · maxSeconds",
+  "ja": "設定が無効です · maxSeconds",
+  "ko": "설정 오류 · maxSeconds"
+ },
+ "Invalid maxQueue": {
+  "zh-CN": "配置无效 · maxQueue",
+  "en": "Invalid maxQueue",
+  "vi": "Cấu hình không hợp lệ · maxQueue",
+  "ja": "設定が無効です · maxQueue",
+  "ko": "설정 오류 · maxQueue"
+ },
+ "Invalid queueSeconds": {
+  "zh-CN": "配置无效 · queueSeconds",
+  "en": "Invalid queueSeconds",
+  "vi": "Cấu hình không hợp lệ · queueSeconds",
+  "ja": "設定が無効です · queueSeconds",
+  "ko": "설정 오류 · queueSeconds"
+ },
+ "Invalid dailyCalls": {
+  "zh-CN": "配置无效 · dailyCalls",
+  "en": "Invalid dailyCalls",
+  "vi": "Cấu hình không hợp lệ · dailyCalls",
+  "ja": "設定が無効です · dailyCalls",
+  "ko": "설정 오류 · dailyCalls"
+ },
+ "Invalid dailySeconds": {
+  "zh-CN": "配置无效 · dailySeconds",
+  "en": "Invalid dailySeconds",
+  "vi": "Cấu hình không hợp lệ · dailySeconds",
+  "ja": "設定が無効です · dailySeconds",
+  "ko": "설정 오류 · dailySeconds"
+ },
+ "场景描述未通过内容检查，请重新构思。": {
+  "zh-CN": "场景描述未通过内容检查，请重新构思。",
+  "en": "The scene failed the safety check. Try a different scene.",
+  "vi": "Cảnh không qua kiểm tra an toàn. Hãy thử cảnh khác.",
+  "ja": "安全確認を通過しませんでした。別のシーンをお試しください。",
+  "ko": "안전 검사를 통과하지 못했습니다. 다른 장면을 시도하세요."
+ },
+ "当前对话含待核验内容，暂不能构思场景。": {
+  "zh-CN": "当前对话含待核验内容，暂不能构思场景。",
+  "en": "This chat is pending review. Scene creation is unavailable.",
+  "vi": "Hội thoại đang chờ duyệt. Chưa thể tạo cảnh.",
+  "ja": "審査待ちのためシーンを作成できません。",
+  "ko": "대화 검토 중에는 장면을 만들 수 없습니다."
+ },
+ "当前已登录其他账号，请先退出再重新打开小程序": {
+  "zh-CN": "当前已登录其他账号，请先退出再重新打开小程序",
+  "en": "Sign out of the other account and reopen the Mini App.",
+  "vi": "Đăng xuất tài khoản khác rồi mở lại ứng dụng nhỏ.",
+  "ja": "別のアカウントからログアウトしてミニアプリを開き直してください。",
+  "ko": "다른 계정에서 로그아웃한 뒤 미니 앱을 다시 여세요"
+ },
+ "CHARACTER INFO": {
+  "zh-CN": "角色资料",
+  "en": "CHARACTER INFO",
+  "vi": "Thông tin nhân vật",
+  "ja": "キャラクター情報",
+  "ko": "캐릭터 정보"
+ },
+ "CREATIVE SPACE": {
+  "zh-CN": "创作空间",
+  "en": "CREATIVE SPACE",
+  "vi": "Không gian sáng tạo",
+  "ja": "創作スペース",
+  "ko": "창작 공간"
+ },
+ "OUR MOMENTS": {
+  "zh-CN": "我们的回忆",
+  "en": "OUR MOMENTS",
+  "vi": "Khoảnh khắc của chúng ta",
+  "ja": "二人の思い出",
+  "ko": "우리의 추억"
+ },
+ "Close navigation": {
+  "zh-CN": "关闭导航",
+  "en": "Close navigation",
+  "vi": "Đóng điều hướng",
+  "ja": "ナビゲーションを閉じる",
+  "ko": "탐색 닫기"
+ },
+ "Create my AI Character": {
+  "zh-CN": "创建我的 AI 角色",
+  "en": "Create my AI Character",
+  "vi": "Tạo nhân vật AI của tôi",
+  "ja": "AIキャラクターを作成",
+  "ko": "내 AI 캐릭터 만들기"
+ },
+ "Independent companion platform": {
+  "zh-CN": "独立陪伴平台",
+  "en": "Independent companion platform",
+  "vi": "Nền tảng đồng hành độc lập",
+  "ja": "独立型パートナーサービス",
+  "ko": "독립형 동반자 플랫폼"
+ },
+ "No reviewed video previews are available.": {
+  "zh-CN": "暂无审核通过的视频预览。",
+  "en": "No reviewed video previews are available.",
+  "vi": "Chưa có video xem trước được duyệt.",
+  "ja": "審査済みのプレビュー動画はありません。",
+  "ko": "검토가 완료된 미리보기 동영상이 없습니다."
+ },
+ "Authenticator or recovery code": {
+  "zh-CN": "验证码或恢复码",
+  "en": "Authenticator or recovery code",
+  "vi": "Mã xác thực hoặc khôi phục",
+  "ja": "認証コードまたはリカバリーコード",
+  "ko": "인증 코드 또는 복구 코드"
+ },
+ "女": {
+  "zh-CN": "女",
+  "en": "Female",
+  "vi": "Nữ",
+  "ja": "女性",
+  "ko": "여성"
+ },
+ "男": {
+  "zh-CN": "男",
+  "en": "Male",
+  "vi": "Nam",
+  "ja": "男性",
+  "ko": "남성"
+ },
+ "请允许使用麦克风和摄像头…": {
+  "zh-CN": "请允许使用麦克风和摄像头…",
+  "en": "Allow access to your microphone and camera…",
+  "vi": "Cho phép dùng micrô và máy ảnh…",
+  "ja": "マイクとカメラを許可してください…",
+  "ko": "마이크와 카메라를 허용하세요…"
+ },
+ "请允许使用麦克风…": {
+  "zh-CN": "请允许使用麦克风…",
+  "en": "Allow microphone access…",
+  "vi": "Cho phép dùng micrô…",
+  "ja": "マイクを許可してください…",
+  "ko": "마이크를 허용하세요…"
+ },
+ "剩余 {0} / 5 次成功回复 ·": {
+  "zh-CN": "剩余 {0} / 5 次成功回复 ·",
+  "en": "{0} of 5 replies left ·",
+  "vi": "Còn {0}/5 lượt trả lời ·",
+  "ja": "残り {0}/5 回 ·",
+  "ko": "답변 5회 중 {0}회 남음 ·"
+ },
+ "免登录体验 · 剩余 {0} / 5 次成功回复。访客记录保存在当前浏览器会话，注册后不会自动合并。": {
+  "zh-CN": "免登录体验 · 剩余 {0} / 5 次成功回复。访客记录保存在当前浏览器会话，注册后不会自动合并。",
+  "en": "Guest chat · {0} of 5 replies left. Chats stay in this browser session and do not merge automatically after registration.",
+  "vi": "Dùng thử · Còn {0}/5 lượt. Lịch sử lưu trong phiên trình duyệt này và không tự gộp sau khi đăng ký.",
+  "ja": "ゲスト体験 · 残り {0}/5 回。履歴はこのブラウザのセッションに保存され、登録後も自動統合されません。",
+  "ko": "게스트 체험 · 5회 중 {0}회 남음. 기록은 현재 브라우저 세션에 저장되며 가입 후 자동으로 합쳐지지 않습니다."
+ },
+ "{0} 条消息": {
+  "zh-CN": "{0} 条消息",
+  "en": "Messages · {0}",
+  "vi": "{0} tin nhắn",
+  "ja": "メッセージ {0} 件",
+  "ko": "메시지 {0}개"
+ },
+ "视频 {0} 积分/秒 · 接通后计费": {
+  "zh-CN": "视频 {0} 积分/秒 · 接通后计费",
+  "en": "Video · {0} credits/s from connection",
+  "vi": "Video · {0} điểm/giây sau khi kết nối",
+  "ja": "ビデオ · 接続後は毎秒{0}ポイント",
+  "ko": "영상 · 연결 후 초당 {0}포인트"
+ },
+ "已结合当前角色最近 {0} 条消息构思": {
+  "zh-CN": "已结合当前角色最近 {0} 条消息构思",
+  "en": "Based on the last {0} messages with this character",
+  "vi": "Dựa trên {0} tin nhắn gần nhất với nhân vật này",
+  "ja": "このキャラクターとの直近{0}件をもとに作成",
+  "ko": "이 캐릭터와 나눈 최근 메시지 {0}개 기반"
+ },
+ "最多 {0} 秒": {
+  "zh-CN": "最多 {0} 秒",
+  "en": "Up to {0} seconds",
+  "vi": "Tối đa {0} giây",
+  "ja": "最大{0}秒",
+  "ko": "최대 {0}초"
+ },
+ "剩余 {0} 秒 · 语音内测不额外扣积分": {
+  "zh-CN": "剩余 {0} 秒 · 语音内测不额外扣积分",
+  "en": "{0}s left · No extra credits for beta voice calls",
+  "vi": "Còn {0} giây · Gọi thoại thử nghiệm không tốn thêm điểm",
+  "ja": "残り{0}秒 · 音声通話ベータ版は追加料金なし",
+  "ko": "{0}초 남음 · 음성 베타 추가 차감 없음"
+ },
+ "排队中，第 {0} 位；不扣积分，可随时取消。": {
+  "zh-CN": "排队中，第 {0} 位；不扣积分，可随时取消。",
+  "en": "Queue position {0} · No charge. Cancel anytime.",
+  "vi": "Vị trí {0} · Miễn phí. Có thể hủy bất cứ lúc nào.",
+  "ja": "順番待ち {0} 番目 · 無料。いつでもキャンセルできます。",
+  "ko": "대기 순번 {0} · 무료이며 언제든 취소할 수 있습니다."
+ },
+ "已接通 {0} 秒 · 预计 {1} 积分 · 剩余 {2} 秒": {
+  "zh-CN": "已接通 {0} 秒 · 预计 {1} 积分 · 剩余 {2} 秒",
+  "en": "Connected {0}s · Est. {1} credits · {2}s left",
+  "vi": "Đã kết nối {0} giây · Dự kiến {1} điểm · Còn {2} giây",
+  "ja": "接続中 {0}秒 · 約{1}ポイント · 残り{2}秒",
+  "ko": "연결 {0}초 · 예상 {1}포인트 · {2}초 남음"
+ },
+ "同意在通话期间自动收音，将检测到的语音片段用于识别，并由数字人服务播报 AI 回复；{0} 积分/秒（每分钟 {1} 积分）；排队和未接通不扣费。按接通后的完整秒数结算，不满一秒不计。文字聊天访问规则仍适用。": {
+  "zh-CN": "同意在通话期间自动收音，将检测到的语音片段用于识别，并由数字人服务播报 AI 回复；{0} 积分/秒（每分钟 {1} 积分）；排队和未接通不扣费。按接通后的完整秒数结算，不满一秒不计。文字聊天访问规则仍适用。",
+  "en": "I agree to automatic audio capture during calls, recognition of speech segments and avatar playback of AI replies. {0} credits/s ({1} credits/min). Only full connected seconds are billed. Queuing and unanswered calls are free. Text chat access rules still apply.",
+  "vi": "Tôi đồng ý tự động thu âm trong cuộc gọi, nhận dạng đoạn nói và để người ảo đọc phản hồi AI. {0} điểm/giây ({1} điểm/phút). Chỉ tính giây trọn vẹn sau kết nối. Chờ hoặc không kết nối không mất phí. Vẫn áp dụng quy tắc trò chuyện văn bản.",
+  "ja": "通話中の自動集音、発話部分の音声認識、アバターによるAI返信の読み上げに同意します。毎秒{0}ポイント（毎分{1}ポイント）。接続後の秒数で精算し、1秒未満は切り捨てます。待機中・未接続は無料です。テキストチャットの利用条件も適用されます。",
+  "ko": "통화 중 자동 수음, 발화 구간 인식 및 디지털 휴먼의 AI 답변 낭독에 동의합니다. 초당 {0}포인트(분당 {1}포인트). 연결 후 온전한 초 단위로만 계산하며 대기 및 미연결은 무료입니다. 텍스트 채팅 이용 규칙도 적용됩니다."
+ },
+ "开始时冻结“最长秒数 × {0}”积分，结束后释放未使用部分。连接期间的说话、思考和正常回复等待均计时。": {
+  "zh-CN": "开始时冻结“最长秒数 × {0}”积分，结束后释放未使用部分。连接期间的说话、思考和正常回复等待均计时。",
+  "en": "We reserve the maximum seconds × {0} credits and release unused credits when the call ends. Speaking, thinking and waiting for replies all count while connected.",
+  "vi": "Tạm giữ số giây tối đa × {0} điểm và hoàn phần chưa dùng khi kết thúc. Thời gian nói, suy nghĩ và chờ phản hồi khi đã kết nối đều được tính.",
+  "ja": "開始時に上限秒数×{0}ポイントを確保し、終了時に未使用分を戻します。接続中は発話、思考、返答待ちも計測します。",
+  "ko": "최대 초 수 × {0}포인트를 미리 확보하고 종료 시 미사용분을 반환합니다. 연결 중 발화, 생각, 응답 대기 시간도 포함됩니다."
+ },
+ "{0} 条 · {1} / {2} 页": {
+  "zh-CN": "{0} 条 · {1} / {2} 页",
+  "en": "{0} items · Page {1}/{2}",
+  "vi": "{0} mục · Trang {1}/{2}",
+  "ja": "全{0}件 · {1}/{2}ページ",
+  "ko": "총 {0}개 · {1}/{2}페이지"
+ },
+ "{0} 个角色 · {1} / {2} 页": {
+  "zh-CN": "{0} 个角色 · {1} / {2} 页",
+  "en": "{0} characters · Page {1}/{2}",
+  "vi": "{0} nhân vật · Trang {1}/{2}",
+  "ja": "全{0}キャラ · {1}/{2}ページ",
+  "ko": "캐릭터 {0}명 · {1}/{2}페이지"
+ },
+ "第 {0} 轮 · 用户": {
+  "zh-CN": "第 {0} 轮 · 用户",
+  "en": "Turn {0} · User",
+  "vi": "Lượt {0} · Người dùng",
+  "ja": "{0}回目 · ユーザー",
+  "ko": "{0}회 · 사용자"
+ },
+ "第 {0} 轮 · 角色": {
+  "zh-CN": "第 {0} 轮 · 角色",
+  "en": "Turn {0} · Character",
+  "vi": "Lượt {0} · Nhân vật",
+  "ja": "{0}回目 · キャラクター",
+  "ko": "{0}회 · 캐릭터"
+ },
+ "{0} 条 / records · 第 {1} 页 / page": {
+  "zh-CN": "{0} 条 / records · 第 {1} 页 / page",
+  "en": "{0} records · Page {1}",
+  "vi": "{0} mục · Trang {1}",
+  "ja": "全{0}件 · {1}ページ",
+  "ko": "총 {0}건 · {1}페이지"
+ },
+ "{0} / {1} · {2} 条": {
+  "zh-CN": "{0} / {1} · {2} 条",
+  "en": "{0}/{1} · {2} items",
+  "vi": "{0}/{1} · {2} mục",
+  "ja": "{0}/{1} · {2}件",
+  "ko": "{0}/{1} · {2}개"
+ },
+ "是": {
+  "zh-CN": "是",
+  "en": "Yes",
+  "vi": "Có",
+  "ja": "はい",
+  "ko": "예"
+ },
+ "否": {
+  "zh-CN": "否",
+  "en": "No",
+  "vi": "Không",
+  "ja": "いいえ",
+  "ko": "아니요"
+ },
+ "或": {
+  "zh-CN": "或",
+  "en": "or",
+  "vi": "hoặc",
+  "ja": "または",
+  "ko": "또는"
+ },
+ "与此角色的对话": {
+  "zh-CN": "与此角色的对话",
+  "en": "Chat with this character",
+  "vi": "Trò chuyện với nhân vật này",
+  "ja": "このキャラクターとの会話",
+  "ko": "이 캐릭터와의 대화"
+ },
+ "消耗 0 积分": {
+  "zh-CN": "消耗 0 积分",
+  "en": "0 credits used",
+  "vi": "Đã dùng 0 điểm",
+  "ja": "消費 0 ポイント",
+  "ko": "0포인트 사용"
+ },
+ "AI 数字人": {
+  "zh-CN": "AI 数字人",
+  "en": "AI avatar",
+  "vi": "Người ảo AI",
+  "ja": "AIアバター",
+  "ko": "AI 디지털 휴먼"
+ },
+ "语音通话": {
+  "zh-CN": "语音通话",
+  "en": "Voice call",
+  "vi": "Gọi thoại",
+  "ja": "音声通話",
+  "ko": "음성 통화"
+ },
+ "AM08 · Character Square": {
+  "zh-CN": "AM08 · 角色广场",
+  "en": "AM08 · Character Square",
+  "vi": "AM08 · Khám phá nhân vật",
+  "ja": "AM08 · キャラクター一覧",
+  "ko": "AM08 · 캐릭터 광장"
+ },
+ "Independent companion platform · AI chat enabled": {
+  "zh-CN": "独立陪伴平台 · AI 聊天已开启",
+  "en": "Independent companion platform · AI chat enabled",
+  "vi": "Nền tảng độc lập · Đã bật trò chuyện AI",
+  "ja": "独立型サービス · AIチャット有効",
+  "ko": "독립 플랫폼 · AI 채팅 사용 중"
+ },
+ "Independent companion platform · model API disabled": {
+  "zh-CN": "独立陪伴平台 · 模型接口已关闭",
+  "en": "Independent companion platform · model API disabled",
+  "vi": "Nền tảng độc lập · Đã tắt API mô hình",
+  "ja": "独立型サービス · モデルAPI無効",
+  "ko": "독립 플랫폼 · 모델 API 꺼짐"
+ },
+ "AM08 companion · AI chat enabled": {
+  "zh-CN": "AM08 伙伴 · AI 聊天已开启",
+  "en": "AM08 companion · AI chat enabled",
+  "vi": "AM08 · Đã bật trò chuyện AI",
+  "ja": "AM08 · AIチャット有効",
+  "ko": "AM08 · AI 채팅 사용 중"
+ },
+ "AM08 companion · AI not connected": {
+  "zh-CN": "AM08 伙伴 · AI 未连接",
+  "en": "AM08 companion · AI not connected",
+  "vi": "AM08 · Chưa kết nối AI",
+  "ja": "AM08 · AI未接続",
+  "ko": "AM08 · AI 연결 안 됨"
+ },
+ "当前报价：{0} 积分/秒。排队与未接通不扣费；接通后完整秒计费，末尾不足一秒不计。供应商费用是保守估算，并非已对账成本；启动失败也可能产生供应商费用。": {
+  "zh-CN": "当前报价：{0} 积分/秒。排队与未接通不扣费；接通后完整秒计费，末尾不足一秒不计。供应商费用是保守估算，并非已对账成本；启动失败也可能产生供应商费用。",
+  "en": "{0} credits/s. Only full connected seconds count. Queuing and unanswered calls are free. Provider fees are estimates and may apply even if startup fails.",
+  "vi": "{0} điểm/giây. Chỉ tính giây trọn vẹn khi kết nối. Chờ và không kết nối miễn phí. Phí nhà cung cấp là ước tính, có thể phát sinh khi khởi động lỗi.",
+  "ja": "毎秒{0}ポイント。待機と未接続は無料。接続後の秒未満は切り捨てます。提供元の費用は見積もりで、起動失敗時も発生する場合があります。",
+  "ko": "초당 {0}포인트. 대기와 미연결은 무료이며 연결 후 1초 미만은 버립니다. 공급사 비용은 추정치이며 시작 실패 시에도 발생할 수 있습니다."
+ },
+ "按配置费率估算，不等同供应商账单。未知用量按预留上限计入；UTC 每日重置。今日 ${0}，估算调用 {1}。": {
+  "zh-CN": "按配置费率估算，不等同供应商账单。未知用量按预留上限计入；UTC 每日重置。今日 ${0}，估算调用 {1}。",
+  "en": "Rate-based estimate, not an invoice. Unknown usage counts at the reserved limit. Resets daily at UTC midnight. Today ${0} · Estimated calls {1}.",
+  "vi": "Ước tính theo đơn giá, không phải hóa đơn. Mức dùng chưa rõ tính theo mức giữ tối đa. Đặt lại mỗi ngày lúc 0 giờ UTC. Hôm nay ${0} · {1} lượt ước tính.",
+  "ja": "設定単価による見積もりで請求書ではありません。不明分は確保上限で計上。毎日UTCの0時にリセット。本日 ${0} · 推定 {1} 回。",
+  "ko": "설정 요금 기준 추정치이며 청구서가 아닙니다. 미확인 사용량은 예약 상한으로 계산합니다. 매일 UTC 0시에 초기화됩니다. 오늘 ${0} · 추정 호출 {1}건."
+ },
+ "未知用量保守估算 {0} 次。包含聊天与记忆；不是供应商账单，不随上方日期筛选变化。": {
+  "zh-CN": "未知用量保守估算 {0} 次。包含聊天与记忆；不是供应商账单，不随上方日期筛选变化。",
+  "en": "Unknown usage estimated for {0} calls. Includes chat and memory. Independent of the date filter. Not an invoice.",
+  "vi": "Ước tính {0} lượt chưa rõ mức dùng. Gồm trò chuyện và bộ nhớ. Không phải hóa đơn và không theo bộ lọc ngày.",
+  "ja": "使用量不明の{0}回を推定。チャットとメモリを含みます。日付フィルターの対象外で、請求書ではありません。",
+  "ko": "사용량 미확인 {0}건 추정. 채팅과 기억을 포함하며 청구서가 아닙니다. 날짜 필터와 무관합니다."
+ },
+ "{0} 积分/秒 · 已结算 {1} 积分": {
+  "zh-CN": "{0} 积分/秒 · 已结算 {1} 积分",
+  "en": "{0} credits/s · Charged {1} credits",
+  "vi": "{0} điểm/giây · Đã trừ {1} điểm",
+  "ja": "毎秒{0}ポイント · 精算済み{1}ポイント",
+  "ko": "초당 {0}포인트 · {1}포인트 정산 완료"
+ },
+ "配置节点 {0} 个 · 实际容量 {1} 路": {
+  "zh-CN": "配置节点 {0} 个 · 实际容量 {1} 路",
+  "en": "Configured nodes {0} · Capacity {1}",
+  "vi": "Đã cấu hình {0} nút · Sức chứa {1}",
+  "ja": "設定ノード{0} · 同時接続数{1}",
+  "ko": "설정 노드 {0}개 · 동시 연결 {1}개"
+ },
+ "目录 {0} · 完整归档 {1} · 人设草稿 {2} · 已发布关联 {3}": {
+  "zh-CN": "目录 {0} · 完整归档 {1} · 人设草稿 {2} · 已发布关联 {3}",
+  "en": "Catalog {0} · Archived {1} · Drafts {2} · Linked publications {3}",
+  "vi": "Danh mục {0} · Đã lưu {1} · Bản nháp {2} · Đã liên kết {3}",
+  "ja": "一覧 {0} · 保存済み {1} · 下書き {2} · 公開連携 {3}",
+  "ko": "목록 {0} · 보관 {1} · 초안 {2} · 게시 연결 {3}"
+ },
+ "素材：已准备 {0} 项 / 待审 {1} 项": {
+  "zh-CN": "素材：已准备 {0} 项 / 待审 {1} 项",
+  "en": "Assets ready {0} / pending {1}",
+  "vi": "Tư liệu sẵn sàng {0} / chờ duyệt {1}",
+  "ja": "素材 準備済み{0}件 / 審査待ち{1}件",
+  "ko": "자료 준비 {0}건 / 검토 대기 {1}건"
+ },
+ "节点 {0}": {
+  "zh-CN": "节点 {0}",
+  "en": "Node {0}",
+  "vi": "Nút {0}",
+  "ja": "ノード {0}",
+  "ko": "노드 {0}"
+ },
+ "可用": {
+  "zh-CN": "可用",
+  "en": "Available",
+  "vi": "Khả dụng",
+  "ja": "利用可能",
+  "ko": "이용 가능"
+ },
+ "申报生日": {
+  "zh-CN": "申报生日",
+  "en": "Declared birth date",
+  "vi": "Ngày sinh khai báo",
+  "ja": "申告生年月日",
+  "ko": "신고한 생년월일"
+ },
+ "有效期至": {
+  "zh-CN": "有效期至",
+  "en": "Valid until",
+  "vi": "Hiệu lực đến",
+  "ja": "有効期限",
+  "ko": "만료일"
+ },
+ "状态": {
+  "zh-CN": "状态",
+  "en": "Status",
+  "vi": "Trạng thái",
+  "ja": "状態",
+  "ko": "상태"
+ },
+ "使用中": {
+  "zh-CN": "使用中",
+  "en": "In use",
+  "vi": "Đang dùng",
+  "ja": "使用中",
+  "ko": "사용 중"
+ },
+ "空闲": {
+  "zh-CN": "空闲",
+  "en": "Idle",
+  "vi": "Rảnh",
+  "ja": "空き",
+  "ko": "유휴"
+ },
+ "故障冷却": {
+  "zh-CN": "故障冷却",
+  "en": "Failure cooldown",
+  "vi": "Chờ sau lỗi",
+  "ja": "障害後の待機",
+  "ko": "오류 후 대기"
+ },
+ "旧目录待复核": {
+  "zh-CN": "旧目录待复核",
+  "en": "Legacy entry pending review",
+  "vi": "Mục cũ chờ duyệt",
+  "ja": "旧項目の再審査待ち",
+  "ko": "이전 항목 검토 대기"
+ },
+ "审阅": {
+  "zh-CN": "审阅",
+  "en": "Review",
+  "vi": "Xét duyệt",
+  "ja": "審査",
+  "ko": "검토"
+ },
+ "作者": {
+  "zh-CN": "作者",
+  "en": "Author",
+  "vi": "Tác giả",
+  "ja": "作者",
+  "ko": "작성자"
+ },
+ "来源 ID": {
+  "zh-CN": "来源 ID",
+  "en": "Source ID",
+  "vi": "ID nguồn",
+  "ja": "提供元ID",
+  "ko": "원본 ID"
+ },
+ "用户": {
+  "zh-CN": "用户",
+  "en": "User",
+  "vi": "Người dùng",
+  "ja": "ユーザー",
+  "ko": "사용자"
+ },
+ "角色": {
+  "zh-CN": "角色",
+  "en": "Character",
+  "vi": "Nhân vật",
+  "ja": "キャラクター",
+  "ko": "캐릭터"
+ },
+ "资料": {
+  "zh-CN": "资料",
+  "en": "Data",
+  "vi": "Dữ liệu",
+  "ja": "資料",
+  "ko": "자료"
+ },
+ "源站 R18": {
+  "zh-CN": "源站 R18",
+  "en": "Source R18",
+  "vi": "R18 nguồn",
+  "ja": "提供元のR18",
+  "ko": "원본 R18"
+ },
+ "人工流程": {
+  "zh-CN": "人工流程",
+  "en": "Manual review",
+  "vi": "Duyệt thủ công",
+  "ja": "手動審査",
+  "ko": "수동 검토"
+ },
+ "头像复核": {
+  "zh-CN": "头像复核",
+  "en": "Portrait review",
+  "vi": "Duyệt ảnh",
+  "ja": "画像審査",
+  "ko": "이미지 검토"
+ },
+ "文字复核": {
+  "zh-CN": "文字复核",
+  "en": "Text review",
+  "vi": "Duyệt văn bản",
+  "ja": "文章審査",
+  "ko": "텍스트 검토"
+ },
+ "不代表最终人工审批。": {
+  "zh-CN": "不代表最终人工审批。",
+  "en": "Final human approval is still required.",
+  "vi": "Vẫn cần duyệt thủ công lần cuối.",
+  "ja": "最終承認は別途必要です。",
+  "ko": "최종 수동 승인이 필요합니다."
+ },
+ "区域": {
+  "zh-CN": "区域",
+  "en": "Region",
+  "vi": "Khu vực",
+  "ja": "領域",
+  "ko": "영역"
+ },
+ "字符偏移": {
+  "zh-CN": "字符偏移",
+  "en": "Character offset",
+  "vi": "Vị trí ký tự",
+  "ja": "文字位置",
+  "ko": "문자 위치"
+ },
+ "长度": {
+  "zh-CN": "长度",
+  "en": "Length",
+  "vi": "Độ dài",
+  "ja": "長さ",
+  "ko": "길이"
+ },
+ "查看": {
+  "zh-CN": "查看",
+  "en": "View",
+  "vi": "Xem",
+  "ja": "表示",
+  "ko": "보기"
  }
 };

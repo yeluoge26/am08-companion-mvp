@@ -88,3 +88,30 @@ test('scoped catalog matches only the same role, exact field and unchanged sourc
  });
  assert.equal(roleTranslation('roleA','greeting',source),source);
 });
+
+test('system text preserves numeric values and matches complete system messages only',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const {readFileSync}=await import('node:fs');
+ const window={dispatchEvent(){}},document={addEventListener(){}};
+ const context={window,document,Event,MutationObserver:class{observe(){} disconnect(){}}};
+ for(const name of ['locales','i18n'])runInNewContext(readFileSync(new URL('../public/'+name+'.js',import.meta.url),'utf8'),context);
+ const ui=window.CandyI18n;
+ for(const lang of ['zh-CN','en','vi','ja','ko']){
+  ui.setLanguage(lang);
+  for(const [source,labels] of Object.entries(window.AM08System)){
+   const fill=text=>text.replace(/\{(\d+)\}/g,(_,n)=>String(11+Number(n)));
+   assert.ok(labels[lang]?.trim(),source);
+   assert.equal(ui.t(fill(source)),fill(labels[lang]),source);
+   if(['vi','en','ko'].includes(lang))assert.doesNotMatch(labels[lang],/\p{Script=Han}/u);
+  }
+  assert.equal(ui.t('My note: 剩余 2 / 5 次成功回复 ·'),'My note: 剩余 2 / 5 次成功回复 ·');
+  assert.match(ui.t('视频 2.5 积分/秒 · 接通后计费'),/2\.5/);
+ }
+});
+test('English system safety reply and Telegram labels do not fall back to Chinese',async()=>{
+ const {safetyReply,choose}=await import('../locale.mjs');
+ withLocale('en',()=>{
+  assert.equal(choose('菜单','Menu','メニュー','메뉴','Menu'),'Menu');
+  assert.doesNotMatch(safetyReply('这部分内容不适合继续，我们换个安全的话题吧。'),/\p{Script=Han}/u);
+ });
+});
