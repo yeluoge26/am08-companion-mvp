@@ -57,11 +57,21 @@ window.addEventListener('am08-language',async()=>{
  const currentRoute=location.href;
  try{await refresh();if(location.href!==currentRoute)return;await render();if(draftValue&&location.href===currentRoute&&document.querySelector("textarea"))document.querySelector("textarea").value=draftValue}catch{ /* Keep the current view on network errors. */ }
 });
-let singleProfile=null;
+let singleProfile=null,squareData=null,sortNames=false,squareObserver,searchTimer;
+const squareRoutes=['home','explore','discover'];
+const squareCategory=value=>['all','girls','anime','guys','other'].includes(value)?value:'all';
+function squareKey(cat){
+ return new URLSearchParams({category:cat,orientation:orientationFilter,style:visualFilter,q:search,sort:sortNames?'name':'rank',limit:18}).toString()
+}
+async function fetchSquare(key,page=1){
+ const result=await api('/api/square?'+key+'&page='+page);
+ return {...result,key}
+}
 async function refresh(){
  const [page,id]=route();
  const profileId=!STATIC&&page==='profile'&&id?id:null;
- const catalog=profileId?api('/api/characters/'+encodeURIComponent(profileId)).then(
+ const squareRequest=!STATIC&&squareRoutes.includes(page)?squareKey(squareCategory(id)):null;
+ const catalog=squareRequest?fetchSquare(squareRequest):profileId?api('/api/characters/'+encodeURIComponent(profileId)).then(
   ({character})=>[character],err=>{if(err.status===404)return [];throw err}
  ):api('/api/characters').then(r=>r.characters);
  const [features,result,productData,list]=await Promise.all([
@@ -69,7 +79,8 @@ async function refresh(){
  ]);
  featureState=features;me=result.user;csrf=result.csrf;modelEnabled=!!result.modelEnabled;
  billingMode=productData.billingMode;plans=productData.plans;
- characters=list;singleProfile=profileId;
+ squareData=squareRequest?list:null;
+ characters=squareRequest?[]:list;singleProfile=squareRequest?'*':profileId;
  favorites=new Set(me?(await api('/api/favorites')).characters.map(c=>c.id):[]);
  return result
 }
@@ -81,12 +92,52 @@ function go(s){if(location.hash==='#'+s)render();else location.hash=s}
 function needUser(){if(me)return true;go('login');return false}
 function shell(page,content){const nav=[['home','角色广场','home'],['chat','我的对话','chat'],['collection','Collection','collection'],['samples','片段广场','chat'],['snippets','我的私密片段','collection'],['generate','生图工作台','create'],['create','Create Character','create'],['my-ai','My AI','myai']];$('#app').innerHTML=`<header class="header"><button class="menu-button" data-action="menu" aria-label="Toggle navigation">☰</button><a class="brand" href="#home">AM08<span> Companion</span></a><nav class="header-tabs" aria-label="Categories">${[['all','All'],['girls','♀ Girls'],['anime','◎ Anime'],['guys','♂ Guys'],['other','Other']].map(([c,t])=>`<a href="#home/${c}" class="${category===c&&['home','discover','explore'].includes(page)?'active':''}">${t}</a>`).join('')}</nav><form class="header-search" id="header-search"><span>⌕</span><input aria-label="Search characters" placeholder="Search characters and tags…" name="query"></form><div class="header-right"><select id="language-select" class="language-select" aria-label="Language / 语言" translate="no"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="vi">Tiếng Việt</option><option value="ja">日本語</option><option value="ko">한국어</option></select><a href="#${me?'settings':'login'}" class="avatar" aria-label="${me?'Account settings':'Sign in'}">${me?esc(me.name.slice(0,1).toUpperCase()):'♙'}</a></div></header><button class="h5-menu-backdrop" data-action="menu" aria-label="Close navigation"></button><aside class="sidebar">${nav.map(([r,t,i])=>`<a class="navlink ${(page===r||r==='home'&&['discover','explore'].includes(page))?'active':''} ${r==='premium'?'premium':''}" href="#${r}">${icon(i)}<span class="navlabel">${t}</span></a>`).join('')}<div class="sidebar-bottom">${me&&!STATIC?`<a href="#moderation" class="navlink">${icon('settings')}<span class="navlabel">Reports and appeals</span></a>`:''}<a href="#wallet" class="navlink">${icon('wallet')}<span class="navlabel">Tokens & orders</span></a><a href="#settings" class="navlink">${icon('settings')}<span class="navlabel">${me?'Settings':'Sign in'}</span></a>${me?.role==='admin'?`<a href="/admin/" class="navlink">${icon('admin')}<span class="navlabel">Administration</span></a>`:''}<div class="sidebar-note"><a href="#legal">Legal Terms</a> · <a href="#help">Help Center</a><br>${modelEnabled?'AM08 companion · AI chat enabled':'AM08 companion · AI not connected'}</div></div></aside><main class="main">${STATIC?'<div class="offline-ribbon">Offline static preview · data stays in this browser · no real account or payment</div>':''}<div class="content">${content}${!['chat','login','register','create'].includes(page)?footer():''}</div></main><nav class="mobile-nav" aria-label="Mobile navigation">${[['home','角色广场','home'],['samples','片段广场','collection'],['chat','我的对话','chat'],['create','Create','create'],['settings','Settings','settings']].map(([r,t,i])=>`<a href="#${r}" class="${(page===r.split('/')[0]||r==='home'&&['discover','explore'].includes(page))?'active':''}" ${(page===r.split('/')[0]||r==='home'&&['discover','explore'].includes(page))?'aria-current="page"':''}>${icon(i)}<span>${t}</span></a>`).join('')}</nav>`;for(const a of $$('#app a[href^="#"]'))if(!routeEnabled(a.hash.slice(1).split('/')[0]))a.remove();if(featureState.betaMode){$('.sidebar-bottom').insertAdjacentHTML('afterbegin','<a class="navlink" href="#beta">Redeem invitation</a>')}document.body.classList.remove('mobile-menu');wire();window.CandyI18n.apply();}
 function footer(){return `<footer class="footer"><div><a class="brand" href="#home">AM08<span> Companion</span></a><span class="brand-note">${modelEnabled?'Independent companion platform · AI chat enabled':'Independent companion platform · model API disabled'}</span></div><div><a href="#legal">Terms & privacy</a><a href="#help">Help center</a></div></footer>`}
-function card(c){return `<a href="#profile/${encodeURIComponent(c.id)}" class="card" data-character="${esc(c.id)}"><img src="${image(c.image)}" alt="${esc(c.name)}" loading="lazy">${c.video?`<video src="${image(c.video)}" poster="${image(c.image)}" muted loop playsinline preload="none"></video>`:''}<span class="card-badge">${c.owner_id?'MY AI':c.style==='Anime'?'ANIME':'FEATURED'}</span><button class="card-save" data-action="favorite" data-id="${esc(c.id)}" aria-label="${favorites.has(c.id)?'Remove from':'Add to'} collection">${favorites.has(c.id)?'♥':'♡'}</button><div class="card-info"><h3><span translate="no">${esc(c.name)}</span> <small>${esc(c.age)}</small></h3><small>${esc(c.style)}</small></div></a>`}
+function card(c,index){return `<a href="#profile/${encodeURIComponent(c.id)}" class="card" data-character="${esc(c.id)}"><img src="${image(c.thumb||c.image)}" alt="${esc(c.name)}" loading="${index<4?'eager':'lazy'}" fetchpriority="${index<2?'high':'auto'}" decoding="async">${c.video?`<video src="${image(c.video)}" poster="${image(c.image)}" muted loop playsinline preload="none"></video>`:''}<span class="card-badge">${c.owner_id?'MY AI':c.style==='Anime'?'ANIME':'FEATURED'}</span><button class="card-save" data-action="favorite" data-id="${esc(c.id)}" aria-label="${favorites.has(c.id)?'Remove from':'Add to'} collection">${favorites.has(c.id)?'♥':'♡'}</button><div class="card-info"><h3><span translate="no">${esc(c.name)}</span> <small>${esc(c.age)}</small></h3><small>${esc(c.style)}</small></div></a>`}
 function grid(list){return list.length?`<div class="cards" id="character-grid">${list.map(card).join('')}</div>`:empty('No characters yet','Create a character or browse the collection.','create','Create Character')}
 function empty(title,body,target='',label=''){return `<div class="empty">${icon('myai')}<h2>${esc(title)}</h2><p>${esc(body)}</p>${target?`<a href="#${target}" class="btn">${esc(label)}</a>`:''}</div>`}
 function filtered(){return characters.filter(c=>!c.owner_id&&(category==='all'?true:category==='anime'?c.style==='Anime':category==='guys'?c.gender==='male':category==='other'?!['male','female'].includes(c.gender):c.gender==='female')).filter(c=>orientationFilter==='all'||(c.settings?.orientation||'unspecified')===orientationFilter).filter(c=>visualFilter==='all'||c.style===visualFilter).filter(c=>(c.name+' '+(c.originalName||'')+' '+(c.tags||'')).toLowerCase().includes(search.toLowerCase()))}
-function toolbar(base='explore'){return `<section class="character-filters" aria-label="角色筛选"><div class="filter-search"><input type="search" id="character-search" aria-label="Search characters" placeholder="搜索角色与标签" value="${esc(search)}"><button class="chip" data-action="sort">Sort by name</button></div><div class="filter-line"><strong>性别</strong>${[['all','全部'],['girls','女角色'],['guys','男角色'],['other','其他 / 未说明']].map(([c,t])=>`<a class="chip ${category===c?'active':''}" href="#${base}/${c}">${t}</a>`).join('')}</div><div class="filter-line"><strong>性取向</strong><select id="orientation-filter" aria-label="性取向"><option value="all">全部性取向</option>${CreativeUI.options(orientationFilter)}</select><span class="muted tiny">仅展示明确填写的信息</span></div><div class="filter-line"><strong>画风</strong><select id="visual-filter" aria-label="画风"><option value="all">全部画风</option>${['Anime','Realistic','Illustration','Other'].map(v=>`<option value="${v}" ${v===visualFilter?'selected':''}>${v}</option>`).join('')}</select></div></section>`}
-function square(base='home'){return `<section class="square-heading"><div><p class="square-eyebrow">AM08 · Character Square</p><h1>角色广场</h1><p class="subtitle">寻找合拍的角色，先读聊天片段，再开始你的故事。</p></div><a class="btn secondary" href="#create">Create Character</a></section><nav class="studio-tabs square-tabs" aria-label="广场导航"><a class="chip active" href="#home">角色</a><a class="chip" href="#samples">片段广场</a><a class="chip" href="#generate">生图工作台</a><a class="chip" href="#chat">我的对话</a></nav>${!me?'<p class="notice">无需登录即可试聊，免费体验 5 次回复。</p>':''}${toolbar(base)}${grid(filtered())}`}
+function toolbar(base='explore'){return `<section class="character-filters" aria-label="角色筛选"><div class="filter-search"><input type="search" id="character-search" aria-label="Search characters" placeholder="搜索角色与标签" value="${esc(search)}"><button class="chip" data-action="sort">Sort by name</button><button class="chip filters-toggle" type="button" aria-expanded="false" aria-controls="extra-filters">角色筛选</button></div><div id="extra-filters"><div class="filter-line"><strong>性别</strong>${[['all','全部'],['girls','女角色'],['guys','男角色'],['other','其他 / 未说明']].map(([c,t])=>`<a class="chip ${category===c?'active':''}" href="#${base}/${c}">${t}</a>`).join('')}</div><div class="filter-line"><strong>性取向</strong><select id="orientation-filter" aria-label="性取向"><option value="all">全部性取向</option>${CreativeUI.options(orientationFilter)}</select><span class="muted tiny">仅展示明确填写的信息</span></div><div class="filter-line"><strong>画风</strong><select id="visual-filter" aria-label="画风"><option value="all">全部画风</option>${['Anime','Realistic','Illustration','Other'].map(v=>`<option value="${v}" ${v===visualFilter?'selected':''}>${v}</option>`).join('')}</select></div></div></section>`}
+function results(){
+ if(STATIC)return grid(filtered());
+ const {characters:items,page,pages,total}=squareData;
+ const controls='<div class="square-pagination"><button type="button" class="chip" data-step="-1" '+(page<=1?'disabled':'')+'>Previous</button><span aria-live="polite">'+page+' / '+pages+' · '+total+'</span><button type="button" class="chip" data-step="1" '+(page>=pages?'disabled':'')+'>Next</button></div>';
+ return items.length?grid(items)+controls:'<p class="muted">No matching characters.</p>'
+}
+function watchSquare(){
+ squareObserver?.disconnect();
+ const root=$('#square-results'),ctrl=$('.square-pagination');
+ if(!root||STATIC||!ctrl)return;
+ const state=squareData;
+ let busy=false;
+ async function move(step,append=false){
+  const next=state.page+step;
+  if(busy||next<1||next>state.pages)return;
+  busy=true;squareObserver?.disconnect();ctrl.setAttribute('aria-busy','true');
+  try{
+   const data=await fetchSquare(state.key,next);
+   if(!root.isConnected||state!==squareData||state.key!==squareKey(category))return;
+   squareData=data;
+   if(append){
+    const ids=new Set($$('.card',root).map(el=>el.dataset.character));
+    $('#character-grid',root).insertAdjacentHTML('beforeend',data.characters.filter(c=>!ids.has(c.id)).map(card).join(''));
+    ctrl.querySelector('span').textContent=data.page+' / '+data.pages+' · '+data.total;
+    ctrl.querySelector('[data-step="-1"]').disabled=false;
+    ctrl.querySelector('[data-step="1"]').disabled=data.page>=data.pages;
+   }else{
+    root.innerHTML=results();root.scrollIntoView({block:'start'});
+   }
+   watchSquare()
+  }catch(e){toast(e.message)}finally{busy=false;ctrl.removeAttribute('aria-busy')}
+ }
+ ctrl.onclick=e=>{const button=e.target.closest('[data-step]');if(button)move(Number(button.dataset.step))};
+ if(state.page<state.pages&&window.IntersectionObserver){
+  squareObserver=new IntersectionObserver(entries=>{
+   if(entries.some(e=>e.isIntersecting)&&ctrl.isConnected&&state===squareData)move(1,true)
+  },{rootMargin:'320px 0px'});
+  squareObserver.observe(ctrl)
+ }
+}
+function square(base='home'){return `<section class="square-heading"><div><p class="square-eyebrow">AM08 · Character Square</p><h1>角色广场</h1><p class="subtitle">寻找合拍的角色，先读聊天片段，再开始你的故事。</p></div><a class="btn secondary" href="#create">Create Character</a></section><nav class="studio-tabs square-tabs" aria-label="广场导航"><a class="chip active" href="#home">角色</a><a class="chip" href="#samples">片段广场</a><a class="chip" href="#generate">生图工作台</a><a class="chip" href="#chat">我的对话</a></nav>${!me?'<p class="notice">无需登录即可试聊，免费体验 5 次回复。</p>':''}${toolbar(base)}<div id="square-results">${results()}</div>`}
 function faq(){return [['What is included in this version?','You can browse local characters and previews, create a profile, save favorites, and store conversations.'],['Are AI replies connected?',modelEnabled?'AI text replies are enabled. Image, voice and video generation are not connected.':'Not yet. Your messages are saved, but this version does not generate replies, images, voice, or video.'],['Are the videos stored locally?','Yes. The included public preview videos, images, icons and fonts are served from the local asset directory.'],['Will selecting a plan charge me?','No payment is collected by this MVP itself. An order remains pending until an operator confirms settlement or a configured billing adapter sends a verified event.'],['Who operates this platform?','AM08 is operated independently. Authorized character sources are identified on character profiles.']].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}
 function videoGrid(videos){if(!videos.length)return '<p class="muted">No reviewed video previews are available.</p>';return `<div class="video-grid">${videos.map(v=>`<article class="video-tile"><video controls playsinline preload="none" poster="${image(v.poster)}" src="${image(v.src)}" aria-label="${esc(v.title)}"></video><div class="video-caption"><h3>${esc(v.title)}</h3><a href="${image(v.src)}" download>Save MP4</a></div></article>`).join('')}</div>`}
 async function profile(c){return RoleDetailUI.page(c,{api,user:me,tab:route()[2]||'about',commentPage:Number(route()[3]||1),favorite:favorites.has(c.id),staticMode:STATIC})}
@@ -171,11 +222,17 @@ async function render(initial=false){if(!entryReady)return;const rid=++renderId;
   }catch(e){shell('home','<p role="alert">'+esc(e.message)+'</p><a href="#home">Go home</a>');return}
  }
 if(!STATIC){try{
- const needList=singleProfile&&(page!=='profile'||arg!==singleProfile);
- const [features,catalog]=await Promise.all([initial===true?featureState:api('/api/features'),needList?api('/api/characters'):null]);
+ const key=squareRoutes.includes(page)?squareKey(squareCategory(arg)):null;
+ const direct=page==='profile'&&arg&&singleProfile&&arg!==singleProfile;
+ const needList=!key&&singleProfile&&!direct&&(page!=='profile'||arg!==singleProfile);
+ const request=key?(initial===true&&squareData?.key===key?squareData:fetchSquare(key)):
+  direct?api('/api/characters/'+encodeURIComponent(arg)):needList?api('/api/characters'):null;
+ const [features,catalog]=await Promise.all([initial===true?featureState:api('/api/features'),request]);
  if(rid!==renderId)return;
  featureState=features;
- if(catalog){characters=catalog.characters;singleProfile=null}
+ if(key)squareData=catalog;
+ else if(direct){characters=[catalog.character];singleProfile=arg}
+ else if(catalog){characters=catalog.characters;singleProfile=null}
  if(['shorts','library'].includes(page)&&routeEnabled(page)){
   const response=await fetch('/catalog.json',{cache:'no-store'});
   if(!response.ok)throw Error('Unable to load character catalog');
@@ -207,7 +264,20 @@ function wire(){
  $('#recovery-form')?.addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,button=$('button',form);button.disabled=true;try{const payload=Object.fromEntries(new FormData(form));if(form.dataset.token)payload.token=form.dataset.token;const result=await api(form.dataset.token?'/api/auth/reset':'/api/auth/forgot',{method:'POST',body:payload});if(form.dataset.token){me=null;csrf=null;go('login');toast('Password reset. Please sign in with your new password.')}else{toast(result.notice);form.reset()}}catch(err){$('.form-error',form).textContent=err.message}finally{button.disabled=false}});
  $$('.card').forEach(c=>{const v=$('video',c);if(v){c.addEventListener('mouseenter',()=>v.play().catch(()=>{}));c.addEventListener('mouseleave',()=>v.pause())}});
  for(const [selector,set] of [['#orientation-filter',v=>orientationFilter=v],['#visual-filter',v=>visualFilter=v]])$(selector)?.addEventListener('change',e=>{set(e.target.value);render()});
- $('#character-search')?.addEventListener('input',e=>{search=e.target.value;const gridEl=$('#character-grid');if(gridEl){gridEl.innerHTML=filtered().map(card).join('');if(!filtered().length)gridEl.innerHTML='<p class="muted">No matching characters.</p>'}});
+ watchSquare();
+ $('.filters-toggle')?.addEventListener('click',e=>e.currentTarget.setAttribute('aria-expanded',String($('#extra-filters').classList.toggle('expanded'))));
+ $('#character-search')?.addEventListener('input',e=>{
+  const input=e.target;search=input.value;clearTimeout(searchTimer);
+  searchTimer=setTimeout(async()=>{
+   if(!input.isConnected)return;
+   const key=squareKey(category);
+   try{
+    const result=STATIC?null:await fetchSquare(key);
+    if(!input.isConnected||key!==squareKey(category))return;
+    squareData=result;$('#square-results').innerHTML=results();watchSquare();
+   }catch(err){toast(err.message)}
+  },200)
+ });
  $('#header-search')?.addEventListener('submit',e=>{e.preventDefault();search=new FormData(e.currentTarget).get('query');go((['home','discover','explore'].includes(route()[0])?route()[0]:'home')+'/'+category)});
  $('#auth-form')?.addEventListener('submit',async e=>{e.preventDefault();const form=e.currentTarget,button=$('button[type=submit]',form);button.disabled=true;try{const b=Object.fromEntries(new FormData(form));b.adult=!!b.adult;const register=form.dataset.register==='true';await api('/api/auth/'+(register?'register':'login'),{method:'POST',body:b});await refresh();go('home');toast(STATIC?'Offline demo entered':'Signed in successfully')}catch(err){$('.form-error',form).textContent=err.message}finally{button.disabled=false}});
  $('#message-form')?.addEventListener('submit',sendChat);
@@ -226,7 +296,7 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
  if(action==='menu'){document.body.classList.toggle(innerWidth<=900?'mobile-menu':'collapsed');return}
  if(action==='close-modal'){$('#modal').close();return}
  if(action==='retry'){await render();return}
- if(action==='sort'){characters.sort((a,b)=>a.name.localeCompare(b.name));await render();return}
+ if(action==='sort'){sortNames=true;characters.sort((a,b)=>a.name.localeCompare(b.name));await render();return}
  if(action==='guest-call'){modal('视频通话','<p>视频通话需登录后使用账户积分，访客的 5 次免费额度仅用于文字聊天。</p><p>通话开始前会显示价格和最长时长，并由你确认。</p><a class="btn" href="#login" data-action="close-modal">登录后继续</a>');return}
  if(action==='voice-call'){await callUI?.stop();await voiceUI.open(cid,b.dataset.name,b.dataset.image);return}
  if(action==='digital-call'){await voiceUI?.stop();await callUI.open(cid,b.dataset.name,b.dataset.image);return}
