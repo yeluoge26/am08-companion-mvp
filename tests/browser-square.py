@@ -1,4 +1,4 @@
-"""Guest-only mobile smoke test against a populated square."""
+"""Guest-only mobile smoke test. Use --accept only for an authorized adult test session."""
 import sys
 from playwright.sync_api import sync_playwright
 with sync_playwright() as pw:
