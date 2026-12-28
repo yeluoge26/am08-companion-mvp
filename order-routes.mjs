@@ -1,4 +1,5 @@
 export function createOrderRoutes({
+  marketing,
   commerce,
   fail,
   json,
@@ -16,6 +17,14 @@ export function createOrderRoutes({
   audit,
 }) {
   return async function orderRoutes(req, res, url, route, method, session, body, user, access) {
+    if(route==="/api/offers"){
+      if(user.role!=="user") fail(403,"Members only");
+      if(method==="GET")return json(res,200,{offers:marketing.offers(user.id)});
+      if(method==="POST"){
+        limit((body.event==="claim"?"claim:":"marketing:")+user.id,body.event==="claim"?15:180,60000);
+        return json(res,200,marketing.event(user.id,body));
+      }
+    }
     if (route === "/api/generate" && method === "POST")
       fail(503, "Model API is not connected. No credits have been deducted.");
     if (route === "/api/wallet" && method === "GET")
@@ -37,7 +46,7 @@ export function createOrderRoutes({
       const key = text(req.headers["idempotency-key"] || "", 100);
       const existing = one("SELECT * FROM orders WHERE user_id=? AND request_key=?", user.id, key);
       if (existing) {
-        if (existing.plan !== body.plan) fail(409, "Idempotency key was used for a different plan");
+        if (existing.plan !== body.plan || (management.snapshot(existing.id).promotion || null)!==(body.promotion || null)) fail(409, "Idempotency key was used for a different plan");
         return json(res, 200, { order: existing });
       }
       const plan = management.plan(body.plan);
@@ -47,18 +56,20 @@ export function createOrderRoutes({
       limit(`orders:${user.id}`, 10, 3600000);
       const oid = id();
       transaction(() => {
+        const price=marketing.apply(user.id,plan,body);
         run(
           "INSERT INTO orders VALUES(?,?,?,?,?,?,?,?)",
           oid,
           user.id,
           plan.id,
-          plan.amount,
+          price.amount,
           plan.currency,
           "pending",
           key,
           now(),
         );
-        management.saveSnapshot(oid, plan);
+        management.saveSnapshot(oid, price);
+        if(price.promotion)run("INSERT INTO promotion_orders VALUES(?,?,?)",oid,price.promotion,price.listPrice);
         commerce.order(body.visit,oid);
       });
       let checkoutUrl = null;

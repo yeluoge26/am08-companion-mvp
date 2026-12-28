@@ -40,6 +40,21 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         staff['X-CSRF-Token']=page.request.get(origin+'/api/admin/me',headers=staff).json()['csrf']
         config=page.request.get(origin+'/api/admin/config',headers=staff).json()['config']
         assert page.request.put(origin+'/api/admin/config',headers=staff,data={**config,'betaMode':True}).ok
+        page.click('[href="#admin/marketing"]')
+        page.wait_for_selector('#promo-form')
+        def campaign(kind,name):
+            page.select_option('#promo-form [name=kind]',kind)
+            page.fill('#promo-form [name=name]',name)
+            page.select_option('#promo-form [name=plan]','monthly')
+            page.fill('#promo-form [name=expires]','2099-01-01T00:00')
+            if kind=='coupon':
+                page.fill('#promo-form [name=percent]','25')
+                page.fill('#promo-form [name=code]','NEW25')
+            page.click('#promo-form button')
+            page.wait_for_selector('tr:has-text("'+name+'")')
+        campaign('first','First test')
+        campaign('coupon','Coupon test')
+        assert not page.locator('#promo-error').inner_text()
         shop=browser.new_page(locale='zh-CN',viewport={'width':390,'height':844})
         shop.on('pageerror',lambda error:errors.append(str(error)))
         shop.set_default_timeout(5000)
@@ -72,6 +87,20 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         assert sales()['acquisition'][-1]['total']==1
         assert sales()['acquisition'][-1]['ordered']==0
         user={'Origin':origin,'X-CSRF-Token':shop.request.get(origin+'/api/me').json()['csrf']}
+        assert shop.request.get(origin+'/api/admin/marketing').status==403
+        assert shop.request.post(origin+'/api/admin/marketing',headers=user,data={}).status==403
+        assert shop.request.get(origin+'/api/offers').json()['offers'][0]['amount']==899
+        shop.fill('#claim-promo input','new25')
+        shop.click('#claim-promo button')
+        shop.wait_for_selector('[data-plan=monthly][data-amount="749"]')
+        shop.click('[data-plan=monthly]')
+        shop.wait_for_selector('#modal[open]')
+        shop.keyboard.press('Escape')
+        c=page.request.get(origin+'/api/admin/marketing',headers=staff).json()['campaigns'][0]
+        assert c['claimed']==c['viewed']==c['interest']==1 and not c['sales'],c
+        page.click('tr:has-text("Coupon test") button')
+        page.wait_for_selector('tr:has-text("Coupon test") [data-next=true]')
+        assert shop.request.get(origin+'/api/offers').json()['offers'][0]['amount']==899
         role=shop.request.get(origin+'/api/characters').json()['characters'][0]['id']
         conversation=shop.request.post(origin+'/api/conversations',headers=user,data={'characterId':role}).json()['conversation']
         # Exercise the quota UI without charging a provider or consuming production quota.

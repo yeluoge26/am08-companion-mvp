@@ -221,6 +221,7 @@ window["member-router"] = function (ctx) {
       }
       if (rid !== ctx.renderId) return;
       ctx.shell(page, content);
+      window.showOffers(page,rid).catch(()=>{});
       window.trackShop("visit");
       if (page === "profile" && arg) window.trackShop("profile",arg);
       if (page === "guest" && document.querySelector("#guest-message-form")) {

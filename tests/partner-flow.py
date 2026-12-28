@@ -90,7 +90,10 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         for i,link in enumerate(campaign['links']):
             uri=portal.locator('.qr-links a').nth(i).get_attribute('href')
             png=cv2.imdecode(np.frombuffer(base64.b64decode(uri.split(',')[1]),np.uint8),0)
-            assert cv2.QRCodeDetector().detectAndDecode(png)[0]==link
+            decoded=cv2.QRCodeDetector().detectAndDecode(png)[0]
+            if not decoded and hasattr(cv2,'QRCodeDetectorAruco'):
+                decoded=cv2.QRCodeDetectorAruco().detectAndDecode(png)[0]
+            assert decoded==link,(decoded,link)
         portal.click('.toggle')
         portal.wait_for_selector('.links option:nth-child(2):has-text("已暂停")',state='attached')
         assert not req.get(origin+'/r/'+key_campaign,max_redirects=0).headers.get('set-cookie')
@@ -121,7 +124,14 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         role=req.get(origin+'/api/characters').json()['characters'][0]['id']
         for stage in ['visit','profile','chat','wall','shop','intent','intent']:
             post(req,'commerce/event',dict(stage=stage,visitor=visit,cid=role,plan='monthly'),headers)
-        order=post(req,'orders',{'plan':'monthly','visit':visit},headers,201)['order']
+        promo=post(page.request,'admin/marketing',dict(kind='first',name='Test',plan='monthly',percent=10,expires='2099-01-01'),staff)
+        offer=req.get(origin+'/api/offers').json()['offers'][0]
+        payload=dict(plan='monthly',visit=visit,promotion=promo['id'],amount=offer['amount'],planVersion=offer['version'])
+        post(req,'orders',{**payload,'amount':1},headers,409)
+        order=post(req,'orders',payload,headers,201)['order']
+        assert order['amount']==899
+        assert post(req,'orders',payload,headers)['order']['id']==order['id']
+        post(req,'orders',payload,{**headers,'Idempotency-Key':'second'},409)
         for _ in range(2):
             post(page.request,'admin/orders/'+order['id']+'/settle',{'reason':'local only'},staff)
         def sales():return page.request.get(origin+'/api/admin/commerce',headers=staff).json()
@@ -197,6 +207,9 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         assert summary()['marketing']['returns'][0]['earned']==0
         st=summary()['statement']['rows'][0]
         assert sales()['money'][0]['refunds']==order['amount']
+        promo_stats=page.request.get(origin+'/api/admin/marketing',headers=staff).json()['campaigns'][0]['sales'][0]
+        assert promo_stats['settled']==promo_stats['refunds']==1 and promo_stats['net']==0
+        assert not req.get(origin+'/api/offers').json()['offers']
         assert st['closing']==-amount and st['settled']==amount and st['refunds']==-amount
         import hmac,hashlib,urllib.parse,json
         def launch(ref,tid=170):

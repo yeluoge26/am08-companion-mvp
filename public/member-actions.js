@@ -272,6 +272,9 @@ window["member-actions"] = function (ctx) {
           return;
         }
         if (action === "interest" || action === "checkout") {
+          if(b.dataset.promotion){
+            await ctx.api("/api/offers",{method:"POST",body:{event:"interest",id:b.dataset.promotion}});
+          }
           if(action==="interest") await window.trackShop("intent",null,b.dataset.plan);
           else window.trackShop("intent",null,b.dataset.plan)?.catch(()=>{});
         }
@@ -284,7 +287,7 @@ window["member-actions"] = function (ctx) {
           const p = ctx.plans.find((p) => p.id === b.dataset.plan);
           ctx.modal(
             "Review your order",
-            `<p><span translate="no">${ctx.esc(p.name)}</span> · ${ctx.money(p.amount, p.currency)} total · ${p.tokens} tokens</p><div class="notice">This creates an unpaid order. No card details are collected and no payment is taken here.</div><button class="btn wide" data-action="create-order" data-plan="${p.id}" data-version="${p.version || 1}" data-key="${ctx.key()}">Create order</button>`,
+            `<p><span translate="no">${ctx.esc(p.name)}</span> · ${ctx.money(Number(b.dataset.amount), p.currency)} total · ${p.tokens} tokens</p><div class="notice">This creates an unpaid order. No card details are collected and no payment is taken here.</div><button class="btn wide" data-action="create-order" data-promotion="${b.dataset.promotion||""}" data-amount="${b.dataset.amount}" data-plan="${p.id}" data-version="${p.version || 1}" data-key="${ctx.key()}">Create order</button>`,
           );
           return;
         }
@@ -293,7 +296,7 @@ window["member-actions"] = function (ctx) {
           const result = await ctx.api("/api/orders", {
             method: "POST",
             headers: { "Idempotency-Key": b.dataset.key },
-            body: { plan: b.dataset.plan, planVersion: Number(b.dataset.version) },
+            body: { plan: b.dataset.plan, planVersion: Number(b.dataset.version), promotion:b.dataset.promotion||null, amount:Number(b.dataset.amount) },
           });
           ctx.$("#modal").close();
           ctx.go("wallet");

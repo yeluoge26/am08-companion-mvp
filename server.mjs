@@ -12,6 +12,7 @@ import { createAccountRoutes } from "./account-routes.mjs";
 import { createConversationRoutes } from "./conversation-routes.mjs";
 import { createOrderRoutes } from "./order-routes.mjs";
 import { createApiRouter } from "./api-router.mjs";
+import { createMarketing } from "./marketing.mjs";
 import { createCommerce } from "./commerce.mjs";
 import { createAdminRoutes } from "./admin-routes.mjs";
 import { createPerformance } from "./performance.mjs";
@@ -557,8 +558,13 @@ function anonymousMe() {
 const performanceStats = createPerformance({ db, now, transaction, fail });
 performanceStats.prune();
 setInterval(() => performanceStats.prune(), 3600000).unref();
+const marketing = createMarketing({db,one,all,run,now,id,fail,audit,transaction,management,visibleCharacter,
+  publicRole:cid=>ageAccess.visible(cid,null)&&!community.blocked("character",cid)});
+marketing.queue();
+setInterval(()=>{try {marketing.queue();} catch {console.warn("Recall queue unavailable");}},3600000).unref();
 const commerce = createCommerce({db,now,fail,management});
 const adminRoutes = createAdminRoutes({
+  marketing,
   commerce,
   partners,
   rbac,
@@ -701,6 +707,7 @@ const conversationRoutes = createConversationRoutes({
   handleChat,
 });
 const orderRoutes = createOrderRoutes({
+  marketing,
   commerce,
   fail,
   json,

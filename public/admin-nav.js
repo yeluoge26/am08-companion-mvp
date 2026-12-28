@@ -27,7 +27,7 @@ const adminLabels = {
 };
 (() => {
   const groups = [
-    "commerce metrics overview users feedback invites",
+    "commerce marketing metrics overview users feedback invites",
     "characters previews comments preparation imports assets growth",
     "calls chat",
     "orders plans pricing partners",
@@ -45,6 +45,7 @@ const adminLabels = {
   const labels = () => (copy[window.CandyI18n.locale] || copy.en).split("|");
   window.adminNav = (current, permissions, can) => {
     const t = labels();
+    adminLabels.marketing = window.promoLabels()[0];
     adminLabels.commerce = window.commerceText()[0];
     adminLabels.partners = t[8];
     const html = groups

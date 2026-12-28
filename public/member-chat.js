@@ -258,6 +258,7 @@ window["member-chat"] = function (ctx) {
       button.textContent = "Send";
       if (form.isConnected && !document.querySelector("dialog.digital-call[open]")) input.focus();
     }
+    if(lastAssistant && form.isConnected) window.showOffers("chat",ctx.renderId).catch(()=>{});
     return lastAssistant;
   }
 

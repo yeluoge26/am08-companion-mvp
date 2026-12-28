@@ -78,6 +78,7 @@
     const scroll = document.querySelector("#ops-menu")?.scrollTop || 0;
     $("#app").innerHTML =
       `<header class="admin-header"><a class="brand" href="/admin/">AM08 <span>Administration</span></a><div class="row"><select id="language-select" aria-label="Language / 语言" translate="no"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="vi">Tiếng Việt</option><option value="ja">日本語</option><option value="ko">한국어</option></select>${me ? `<span translate="no">${esc(me.name)}</span><span>${roleLabels[me.staff?.role] || ""}</span><button class="btn secondary small" data-action="security">Change password</button><button class="btn secondary small" data-action="logout">Log out</button>` : ""}</div></header><main class="admin-main">${content}</main>`;
+    document.querySelector("#promo-form [name=kind]")?.dispatchEvent(new Event("change",{bubbles:true}));
     const menu = document.querySelector("#ops-menu");
     if (menu && innerWidth > 900) {
       menu.scrollTop = scroll;

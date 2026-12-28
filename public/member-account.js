@@ -41,6 +41,65 @@ window["member-account"] = function (ctx) {
             : `<div class="profile-layout"><img class="profile-photo" src="${ctx.image(ctx.draft.image)}" alt="Character preview"><div class="profile-details"><h2><span translate="no">${ctx.esc(ctx.draft.name)}</span></h2><div class="tags"><span class="tag">${ctx.draft.style}</span><span class="tag">${ctx.draft.age} years</span><span class="tag">性取向：${ctx.esc(ctx.orientationLabels[ctx.draft.orientation] || "未说明")}</span><span class="tag">${ctx.esc(ctx.draft.personality)}</span></div><p class="muted">${ctx.esc(ctx.draft.description || "Your new companion.")}</p><div class="notice">Your character will be private to your account. The selected portrait comes from the existing local library.</div></div></div>`
     }<div class="wizard-actions">${ctx.draft.step > 0 ? '<button class="btn secondary" data-action="wizard-back">Back</button>' : ""}<button class="btn" data-action="${ctx.draft.step === 3 ? "save-character" : "wizard-next"}">${ctx.draft.step === 3 ? "Create Character" : "Next"}</button></div></div>`;
   }
+  const promoCopy=()=>({
+    zh:"优惠码|领取|已领取，同一商品自动使用最优优惠，不叠加。|查看优惠|关闭|首购|限时优惠|有效至|该优惠码无效或当前不可用",
+    en:"Coupon|Claim|Claimed. The best offer per item applies. No stacking.|View offer|Dismiss|First order|Offer|Until|Invalid or unavailable coupon",
+    vi:"Mã giảm giá|Nhận|Đã nhận. Chỉ áp dụng ưu đãi tốt nhất cho mỗi sản phẩm.|Xem ưu đãi|Đóng|Đơn đầu|Ưu đãi|Đến|Mã không hợp lệ hoặc đã hết",
+    ja:"クーポン|取得|取得しました。商品ごとに最大割引のみ適用されます。|特典を見る|閉じる|初回|限定特典|期限|コードは利用できません",
+    ko:"쿠폰|받기|등록 완료. 상품별 최대 할인만 적용됩니다.|혜택 보기|닫기|첫 구매|특가|기한|사용할 수 없는 쿠폰입니다"
+  }[window.CandyI18n.locale.slice(0,2)]).split("|");
+  const send=(id,event)=>ctx.api("/api/offers",{method:"POST",body:{id,event}});
+  const observer=new IntersectionObserver(entries=>{
+    for(const entry of entries) if(entry.isIntersecting && entry.target.isConnected){
+      observer.unobserve(entry.target);
+      send(entry.target.dataset.exposure,"viewed").catch(()=>{});
+    }
+  });
+  window.showOffers=async(page,rid)=>{
+    if(page==="chat" && document.querySelector("#messages [data-exposure]"))return;
+    observer.disconnect();
+    if(!ctx.me || ctx.STATIC) return;
+    if(["home","explore","chat","profile"].includes(page)){
+      const {offers}=await ctx.api("/api/offers");
+      if(rid!==ctx.renderId)return;
+      const cid=page==="chat"?document.querySelector("#message-form")?.dataset.character:page==="profile"?ctx.route()[1]:null;
+      const c=offers.find(x=>!x.quiet && x.kind==="role" && x.cid===cid) ||
+        (!cid && (offers.find(x=>!x.quiet && x.kind==="recall") || offers.find(x=>!x.quiet && x.kind==="first")));
+      if(!c || document.querySelector(".notice[data-exposure]"))return;
+      const path=ctx.featureState.betaMode?(c.pack?"beta/tokens":"beta"):(c.pack?"tokens":"premium");
+      if(!ctx.routeEnabled(path.split("/")[0]))return;
+      const t=promoCopy();
+      const box=document.createElement("aside");
+      box.className="notice toolbar";
+      box.translate=false;
+      box.dataset.exposure=c.id;
+      box.innerHTML=`<strong>${ctx.esc(c.name)} · −${c.percent}%</strong><a class="btn small" href="#${path}">${t[3]}</a><button class="btn secondary small" type="button">${t[4]}</button>`;
+      box.querySelector("a").onclick=()=>{send(c.id,"clicked").catch(()=>{});};
+      box.querySelector("button").onclick=()=>{box.remove();send(c.id,"dismissed").catch(()=>{});};
+      if(page==="chat"){
+        const log=document.querySelector("#messages");
+        if(!log)return;
+        const atBottom=log.scrollHeight-log.clientHeight-log.scrollTop<50;
+        log.append(box);
+        if(atBottom)log.scrollTop=log.scrollHeight;
+      }
+      else document.querySelector(".main .content")?.prepend(box);
+    }
+    document.querySelectorAll("[data-exposure]").forEach(el=>observer.observe(el));
+  };
+  document.addEventListener("submit",async e=>{
+    if(e.target.id!=="claim-promo")return;
+    e.preventDefault();
+    const f=e.target,t=promoCopy();
+    f.querySelector("button").disabled=true;
+    try{
+      const r=await ctx.api("/api/offers",{method:"POST",body:{event:"claim",code:f.elements.code.value}});
+      const path=ctx.featureState.betaMode?(r.pack?"beta/tokens":"beta"):(r.pack?"tokens":"premium");
+      if(location.hash==="#"+path)await ctx.render();else ctx.go(path);
+      ctx.toast(t[2]);
+    }catch{f.querySelector("[role=alert]").textContent=t[8];}
+    finally{f.querySelector("button").disabled=false;}
+  });
   function labels() {
     return ({
       zh:"会员权益|积分商城|积分|个月|周|会员期内文字畅聊，受公平使用及服务容量限制。|积分包不含会员时长。视频通话按接通时间扣费，实际费率以通话确认页为准。|内测期间仅展示价格，不会扣款或自动续费。|我感兴趣|已记录意向|未创建订单，未扣款。可使用邀请码领取对应权益。|查看订单详情|本次赠送|当前余额|有效至|暂无在售商品|每月约|推荐|兑换邀请码|当前未开放支付，不会生成订单。|已记录选择，未下单或扣款。|积分仅用于平台内消费。|方案|购买前确认|不自动续费",
@@ -56,23 +115,28 @@ window["member-account"] = function (ctx) {
     const disabled=beta || ctx.billingMode==="unavailable" || ctx.STATIC;
     const rule=pack && !ctx.STATIC ? (await ctx.api("/api/pricing/actions")).rules.find(r=>r.action==="call_second" && r.active) : null;
     const state=ctx.me && !ctx.STATIC ? await ctx.api("/api/me") : null;
+    const {offers}=state?await ctx.api("/api/offers"):{offers:[]};
+    const promo=promoCopy();
     const sub=state?.subscription;
     const active=sub && ["active","non-renewing"].includes(sub.status) && Date.parse(sub.expires)>Date.now();
     const items=ctx.plans.filter(p=>(p.kind==="tokens")===pack).sort((a,b)=>a.amount-b.amount);
     const tabs=[beta?"beta":"premium",beta?"beta/tokens":"tokens"].map((path,i)=>
       !beta && !ctx.routeEnabled(path) ? "" : `<a class="btn ${Number(pack)===i?"":"secondary"}" href="#${path}">${t[i]}</a>`).join("");
     const cards=items.map(p=>{
+      const offer=offers.find(o=>o.plan===p.id && o.version===p.version);
+      const due=offer?.amount??p.amount;
       const count=p.cycleCount||p.months;
       const monthly=p.cycleUnit!=="week" && !pack && count>1;
       const title=pack?p.tokens+" "+t[2]:count+" "+t[p.cycleUnit==="week"?4:3];
       return `<article class="plan ${p.recommended?"featured":""}">
         <div class="deal">${p.recommended?t[17]:t[22]}</div><h2>${title}</h2>
-        <div class="price">${ctx.money(p.amount,p.currency)}</div>
-        ${monthly?`<p>${t[16]} ${ctx.money(Math.round(p.amount/count),p.currency)}</p>`:""}
+         ${offer?`<p data-exposure="${offer.id}"><strong class="pink">${promo[offer.kind==="first"?5:6]} −${offer.percent}% · ${ctx.esc(offer.name)}</strong><br><s>${ctx.money(p.amount,p.currency)}</s> · ${promo[7]} ${ctx.date(offer.expires)}</p>`:""}
+        <div class="price">${ctx.money(due,p.currency)}</div>
+        ${monthly?`<p>${t[16]} ${ctx.money(Math.round(due/count),p.currency)}</p>`:""}
         <p>${pack?t[21]:t[12]+" "+p.tokens+" "+t[2]}</p>
         ${p.name!==String(p.tokens) && !["annual","quarterly","monthly"].includes(p.id)?`<p>${ctx.esc(p.name)}</p>`:""}
         ${p.benefits && p.benefits!=="Unlimited text chat\nPrivate characters"?`<p>${ctx.esc(p.benefits)}</p>`:""}
-        <button class="btn wide" data-action="${disabled?"interest":"checkout"}" data-plan="${ctx.esc(p.id)}" data-title="${t[9]}" data-summary="${beta?t[10]:t[20]}" ${ctx.STATIC?"disabled":""}>${disabled?t[8]:t[23]}</button>
+        <button class="btn wide" data-action="${disabled?"interest":"checkout"}" data-plan="${ctx.esc(p.id)}" data-promotion="${offer?.id||""}" data-amount="${due}" data-title="${t[9]}" data-summary="${beta?t[10]:t[20]}" ${ctx.STATIC?"disabled":""}>${disabled?t[8]:t[23]}</button>
       </article>`;
     }).join("");
     return `<section class="shop-panel" translate="no"><div class="toolbar">${tabs}</div>
@@ -80,6 +144,7 @@ window["member-account"] = function (ctx) {
       ${state?`<p>${t[13]} · ${state.balance} ${t[2]} ${active?" · "+t[14]+" "+ctx.date(sub.expires):""}</p>`:""}
       <p class="subtitle">${t[pack?6:5]} ${rule?rule.cost+" "+t[2]+" / s":""}</p>
       <div class="notice">${beta?t[7]:disabled?t[19]:t[24]}</div>
+      ${state?`<form id="claim-promo" class="toolbar"><input aria-label="${promo[0]}" placeholder="${promo[0]}" name="code" required maxlength="32"><button class="btn secondary" type="submit">${promo[1]}</button><span role="alert"></span></form>`:""}
       <div class="plans">${cards||t[15]}</div></section>
       ${beta?`<section class="panel section"><h2 translate="no">${t[18]}</h2>${state?ctx.betaForm():`<div class="toolbar"><a class="btn" href="#register/beta">Create your account</a><a class="btn secondary" href="#login/beta">Log in</a></div>`}</section>`:""}`;
   }
