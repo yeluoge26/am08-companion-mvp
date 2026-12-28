@@ -38,16 +38,21 @@ export function createSquare({db,data,access,community,operations,displayName,di
   return {characters,page,total:rows.length,pages:Math.ceil(rows.length/limit)};
  }
  function serve(req,res,pathname){
+  // Cloudflare may otherwise cache 404s, including for newly approved cards.
+  res.setHeader('Cache-Control','private, no-store');
+  res.setHeader('Cloudflare-CDN-Cache-Control','no-store');
   const match=/^\/square-thumb\/([a-zA-Z0-9_-]+)\/([a-f0-9]{64}\.(?:jpe?g|webp|png))(\.small)?\.webp$/.exec(pathname);
   if(!match)fail(404,'Media not found');
   const [,id,name,size=""]=match;
-  const row=db.prepare("SELECT c.image FROM characters c LEFT JOIN character_admin a ON a.character_id=c.id WHERE c.id=? AND c.owner_id IS NULL AND COALESCE(a.status,'published')='published'").get(id);
+  const row=db.prepare("SELECT c.image FROM characters c LEFT JOIN character_admin a ON a.character_id=c.id LEFT JOIN character_ratings r ON r.character_id=c.id WHERE COALESCE(r.rating,json_extract(c.settings,'$.contentRating'),'standard')='standard' AND c.id=? AND c.owner_id IS NULL AND COALESCE(a.status,'published')='published'").get(id);
   if(!row||fileName(row.image)!==name||!access.visible(id,null)||community.blocked('character',id)||access.assetRestricted('/assets/cardland/'+name))fail(404,'Media not found');
   const file=thumbnail(name+size),stat=fs.statSync(file,{throwIfNoEntry:false});
   if(!stat?.isFile())fail(404,'Media not found');
   const etag='"v1-'+name+size+'"';
   res.setHeader('ETag',etag);
-  res.setHeader('Cache-Control','private, no-cache');
+  // Only public, content-addressed portraits. Keep revocation lag bounded.
+  res.setHeader('Cache-Control','private, no-cache, must-revalidate');
+  res.setHeader('Cloudflare-CDN-Cache-Control','public, max-age=60, must-revalidate');
   if(req.headers['if-none-match']===etag){res.writeHead(304);return res.end()}
   res.writeHead(200,{'Content-Type':'image/webp','Content-Length':stat.size});
   if(req.method==='HEAD')return res.end();

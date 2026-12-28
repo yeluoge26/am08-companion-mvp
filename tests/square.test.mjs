@@ -34,10 +34,18 @@ test('square filters before pagination and rechecks visibility on thumbnail cach
  assert.equal(list('category=anime&orientation=bi&q=Name+Role+8').total,1);
  assert.equal(list('q=Role+12').total,1);
  assert.throws(()=>list('limit=999'),/400/);
- const req={headers:{'if-none-match':'"v1-'+image+'"'}},res={setHeader(){},writeHead(code){assert.equal(code,304)},end(){return true}};
+ const headers={};
+ const req={headers:{'if-none-match':'"v1-'+image+'"'}},res={setHeader(k,v){headers[k]=v},writeHead(code){assert.equal(code,304)},end(){return true}};
  assert.equal(svc.serve(req,res,first.characters[0].thumb),true);
  assert.equal(svc.serve({headers:{'if-none-match':'"v1-'+image+'.small"'}},res,first.characters[0].small),true);
+ assert.match(headers['Cloudflare-CDN-Cache-Control'],/public, max-age=60, must-revalidate/);
+ assert.match(headers['Cache-Control'],/private, no-cache/);
+ for(const id of ['2','3','5','6','7']){
+  assert.throws(()=>svc.serve(req,res,first.characters[0].small.replace('/1/','/'+id+'/')),/404/);
+  assert.equal(headers['Cloudflare-CDN-Cache-Control'],'no-store');
+ }
  hidden=true;
  assert.throws(()=>svc.serve(req,res,first.characters[0].small),/404/);
  assert.throws(()=>svc.serve(req,res,first.characters[0].thumb),/404/);
+ assert.equal(headers['Cloudflare-CDN-Cache-Control'],'no-store');
 });
