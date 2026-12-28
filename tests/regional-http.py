@@ -1,5 +1,6 @@
 """Compare public HTTPS endpoints only. Globalping results are public. No credentials or session headers."""
-import json,re,subprocess,sys,time,concurrent.futures
+import json,re,subprocess,sys,time,concurrent.futures,threading
+output_lock=threading.Lock()
 if len(sys.argv)!=2 or not re.fullmatch(r'[A-Za-z0-9_-]+',sys.argv[1]):
     sys.exit('Usage: python tests/regional-http.py GLOBALPING_MEASUREMENT_ID > results.jsonl')
 
@@ -21,7 +22,8 @@ def get(job):
     for r in result['results']:
         p,a=r['probe'],r['result']
         headers=a.get('headers',{})
-        print(json.dumps(dict(run=n,endpoint=label,id=mid,region=p['country'],city=p['city'],network=p['network'],status=a.get('statusCode'),times=a.get('timings'),edge=headers.get('cf-ray','').split('-')[-1],cache=headers.get('cf-cache-status'))),flush=True)
+        with output_lock:
+            print(json.dumps(dict(run=n,endpoint=label,id=mid,region=p['country'],city=p['city'],network=p['network'],status=a.get('statusCode'),times=a.get('timings'),edge=headers.get('cf-ray','').split('-')[-1],cache=headers.get('cf-cache-status'))),flush=True)
 html=request('https://'+host+'/').decode()
 main=re.findall(r'<script defer src="(/bundles/\w+\.js)"',html)[-1]
 card=json.loads(request('https://'+host+'/api/square'))['characters'][0]
