@@ -13,7 +13,7 @@ export function verifyLaunch(raw,token,time=Date.now()){
  try{const u=JSON.parse(fields.get('user'));return Number.isSafeInteger(u.id)&&u.id>0&&!u.is_bot?u:null}catch{return null}
 }
 
-export function telegram({db,token,origin,onReferral,create,fail,visibleCharacter,ageAccess,operations,conversation,reply,metrics,community,fetchImpl=fetch}){
+export function telegram({recall,db,token,origin,onReferral,create,fail,visibleCharacter,ageAccess,operations,conversation,reply,metrics,community,fetchImpl=fetch}){
  const one=(q,...a)=>db.prepare(q).get(...a),run=(q,...a)=>db.prepare(q).run(...a);
  db.exec('CREATE TABLE IF NOT EXISTS telegram_users(tid TEXT PRIMARY KEY,uid TEXT UNIQUE REFERENCES users(id) ON DELETE CASCADE,selected TEXT);CREATE TABLE IF NOT EXISTS telegram_cursor(bot TEXT PRIMARY KEY,offset INTEGER)');
  // A menu Web App does not receive a signed start_param. Exchange a short-lived
@@ -78,6 +78,8 @@ export function telegram({db,token,origin,onReferral,create,fail,visibleCharacte
    if(!u)return send(choose('欢迎来到 AM08。仅限年满 18 岁的用户。确认后将创建 Telegram 专属账号，私聊文字会保存到 AM08 并交由 AI 处理。请勿发送敏感信息。','Chào mừng đến AM08. Chỉ dành cho người từ đủ 18 tuổi. Sau khi xác nhận, tài khoản Telegram riêng sẽ được tạo. Tin nhắn riêng được lưu tại AM08 và xử lý bởi AI. Đừng gửi thông tin nhạy cảm.','AM08へようこそ。18歳以上限定です。確認後にTelegram専用アカウントを作成します。個別の会話はAM08に保存されAIが処理します。機密情報を送信しないでください。','AM08에 오신 것을 환영합니다. 만 18세 이상만 이용할 수 있습니다. 확인하면 텔레그램 전용 계정이 생성되고 개인 대화는 AM08에 저장되어 AI가 처리합니다. 민감한 정보는 보내지 마세요.','Welcome to AM08. You must be at least 18. Confirming creates a Telegram-linked account. AM08 stores your private chat messages and sends them to AI for processing. Do not send sensitive information.'),[[button(choose('我已满 18 岁，同意进入','Tôi đủ 18 tuổi và đồng ý','18歳以上です。同意します','만 18세 이상이며 동의합니다','I am 18 or older and agree'),'adult')]]);
    metrics.touch(u.id);
    const text=m.text?.trim()||'',cmd=cb?cb.data:text.split(/\s/)[0].split('@')[0];
+   if(recall && (["/reminders","/stop"].includes(cmd) || (cb && ["remind_on","remind_off"].includes(cmd))))
+     return send(...recall.command(u.id,cmd,p.language_code));
    const standard=cid=>{const c=visibleCharacter(cid,u);if(c.owner_id||ageAccess.rating(cid).rating!=='standard')fail(404,'Unavailable');return c};
    if(cmd==='/history'){
     if(!u.selected)return send(choose('请先用 /roles 选择角色。','Dùng /roles để chọn nhân vật.','/roles でキャラクターを選んでください。','/roles 명령으로 캐릭터를 선택하세요.','Choose a character with /roles first.'));
@@ -132,7 +134,7 @@ export function telegram({db,token,origin,onReferral,create,fail,visibleCharacte
     const info=await api('getWebhookInfo',{});if(info.url){console.error('Telegram webhook already in use; polling disabled');return}
     const setup=async(method,body)=>{try{await api(method,body)}catch{console.error('Telegram menu setup failed',method,body.language_code||'default')}};
     await setup('setChatMenuButton',{menu_button:{type:'web_app',...app(),text:'AM08'}});
-    const commands=['start','roles','search','history','me','help'];
+    const commands=['start','roles','search','history','me','help','reminders','stop'];
     const descriptions={
      en:['Get started','Characters','Search by name','Recent chat','My quota','Help'],
      zh:['开始使用','角色广场','按名称搜索角色','当前角色的最近对话','我的额度','帮助'],
@@ -140,6 +142,8 @@ export function telegram({db,token,origin,onReferral,create,fail,visibleCharacte
      ja:['はじめる','キャラクター一覧','名前で検索','最近の会話','利用残量','ヘルプ'],
      ko:['시작하기','캐릭터 목록','이름으로 검색','최근 대화','내 이용 한도','도움말']
     };
+    for(const [k,labels] of Object.entries(descriptions))
+      labels.push(...({zh:['优惠提醒设置','停止优惠提醒'],en:['Offer reminders','Stop reminders'],vi:['Nhắc ưu đãi','Dừng nhắc'],ja:['特典のお知らせ','配信停止'],ko:['혜택 알림','알림 중지']})[k]);
     for(const [language_code,labels] of Object.entries({'':descriptions.en,...descriptions})){
      await setup('setMyCommands',{language_code,commands:commands.map((command,i)=>({command,description:labels[i]}))});
     }
@@ -154,5 +158,5 @@ export function telegram({db,token,origin,onReferral,create,fail,visibleCharacte
    }
   }catch{console.error('Telegram connection failed; retrying');await new Promise(r=>setTimeout(r,10000))}
  }
- return {login,update,poll};
+ return {login,update,poll,notify:payload=>api("sendMessage",payload)};
 }

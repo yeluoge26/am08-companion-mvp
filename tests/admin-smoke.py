@@ -54,6 +54,12 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
             page.wait_for_selector('tr:has-text("'+name+'")')
         campaign('first','First test')
         campaign('coupon','Coupon test')
+        campaign('recall','Return test')
+        page.check('.push-rule [name=enabled]')
+        page.fill('.push-rule [name=cooldown]','10')
+        page.click('.push-rule button')
+        page.wait_for_selector('.push-rule [name=cooldown][value="10"]',state='attached')
+        assert page.locator('.push-rule [name=enabled]').is_checked()
         assert not page.locator('#promo-error').inner_text()
         shop=browser.new_page(locale='zh-CN',viewport={'width':390,'height':844})
         shop.on('pageerror',lambda error:errors.append(str(error)))
@@ -96,7 +102,7 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         shop.click('[data-plan=monthly]')
         shop.wait_for_selector('#modal[open]')
         shop.keyboard.press('Escape')
-        c=page.request.get(origin+'/api/admin/marketing',headers=staff).json()['campaigns'][0]
+        c=next(c for c in page.request.get(origin+'/api/admin/marketing',headers=staff).json()['campaigns'] if c['kind']=='coupon')
         assert c['claimed']==c['viewed']==c['interest']==1 and not c['sales'],c
         page.click('tr:has-text("Coupon test") button')
         page.wait_for_selector('tr:has-text("Coupon test") [data-next=true]')

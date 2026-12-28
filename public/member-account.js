@@ -64,7 +64,7 @@ window["member-account"] = function (ctx) {
       if(rid!==ctx.renderId)return;
       const cid=page==="chat"?document.querySelector("#message-form")?.dataset.character:page==="profile"?ctx.route()[1]:null;
       const c=offers.find(x=>!x.quiet && x.kind==="role" && x.cid===cid) ||
-        (!cid && (offers.find(x=>!x.quiet && x.kind==="recall") || offers.find(x=>!x.quiet && x.kind==="first")));
+        (!cid && (offers.find(x=>!x.quiet && x.kind==="recall") || offers.find(x=>!x.quiet && ["renewal","first","firstPack"].includes(x.kind))));
       if(!c || document.querySelector(".notice[data-exposure]"))return;
       const path=ctx.featureState.betaMode?(c.pack?"beta/tokens":"beta"):(c.pack?"tokens":"premium");
       if(!ctx.routeEnabled(path.split("/")[0]))return;

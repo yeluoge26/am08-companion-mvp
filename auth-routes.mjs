@@ -1,4 +1,5 @@
 export function createAuthRoutes({
+  recall,
   commerce,
   partners,
   limit,
@@ -36,6 +37,7 @@ export function createAuthRoutes({
       if (!u && body.existingOnly === true) return json(res, 200, { needsConsent: true });
       if (session && session.user_id !== u.id) fail(409, "当前已登录其他账号，请先退出再重新打开小程序");
       const csrf = session?.csrf || newSession(res, u);
+      if(body.recall) recall.open(u.id,body.recall);
       metrics.touch(u.id);
       return json(res, 200, { user: safeUser(u), csrf });
     }

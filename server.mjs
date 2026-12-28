@@ -12,6 +12,7 @@ import { createAccountRoutes } from "./account-routes.mjs";
 import { createConversationRoutes } from "./conversation-routes.mjs";
 import { createOrderRoutes } from "./order-routes.mjs";
 import { createApiRouter } from "./api-router.mjs";
+import { createRecall } from "./telegram-recall.mjs";
 import { createMarketing } from "./marketing.mjs";
 import { createCommerce } from "./commerce.mjs";
 import { createAdminRoutes } from "./admin-routes.mjs";
@@ -493,7 +494,11 @@ function openConversation(user, character) {
   });
   return { created: true, conversation: one("SELECT * FROM conversations WHERE id=?", cid) };
 }
+const recall=createRecall({db,now,fail,audit,transaction,origin:ORIGIN,
+  enabled:Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_POLLING!=="false"),
+  send:payload=>tg.notify(payload),offers:uid=>marketing.offers(uid)});
 const tg = telegram({
+  recall,
   onReferral: partners.telegramTouch,
   db,
   token: process.env.TELEGRAM_BOT_TOKEN,
@@ -558,9 +563,10 @@ function anonymousMe() {
 const performanceStats = createPerformance({ db, now, transaction, fail });
 performanceStats.prune();
 setInterval(() => performanceStats.prune(), 3600000).unref();
-const marketing = createMarketing({db,one,all,run,now,id,fail,audit,transaction,management,visibleCharacter,
+const marketing = createMarketing({recall,db,one,all,run,now,id,fail,audit,transaction,management,visibleCharacter,
   publicRole:cid=>ageAccess.visible(cid,null)&&!community.blocked("character",cid)});
 marketing.queue();
+setInterval(()=>recall.tick().catch(()=>console.warn("Recall worker unavailable")),60000).unref();
 setInterval(()=>{try {marketing.queue();} catch {console.warn("Recall queue unavailable");}},3600000).unref();
 const commerce = createCommerce({db,now,fail,management});
 const adminRoutes = createAdminRoutes({
@@ -602,6 +608,7 @@ const adminRoutes = createAdminRoutes({
   performanceStats,
 });
 const authRoutes = createAuthRoutes({
+  recall,
   commerce,
   partners,
   limit,

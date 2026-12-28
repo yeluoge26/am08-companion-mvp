@@ -7,10 +7,18 @@ window.promoLabels=()=>({
 }[window.CandyI18n.locale.slice(0,2)].split("|"));
 window.promoPage=async ctx=>{
   const d=await ctx.api("/api/admin/marketing"),t=window.promoLabels(),e=ctx.esc;
-  const kinds=["first","coupon","recall","role"],write=ctx.can("marketing.write");
+  const kinds=["first","coupon","recall","role","firstPack","renewal"],write=ctx.can("marketing.write");
+  const l=({
+    zh:"首次购买积分|会员续费|Telegram 主动召回|已订阅|允许推送|间隔天数|每人尝试上限|开始小时|结束小时（不含）|保存|发送成功|失败|打开商城|7 天内聊天|7 天内意向|7 天内付费|推送服务未运行|发送成功指 Telegram API 接受。仅统计从专属链接打开后的行为，付费不含退款。|打开率",
+    en:"First credit pack|Renewal|Telegram reminders|Subscribed|Enable|Days between|Max attempts per user|Start hour|End hour (exclusive)|Save|Accepted|Failed|Opened|7d chats|7d interest|7d paid|Worker offline|Accepted by Telegram. Actions after tracked opens only. Refunded orders excluded.|Open rate",
+    vi:"Gói điểm đầu|Gia hạn|Nhắc Telegram|Đăng ký|Bật|Cách ngày|Số lần tối đa|Giờ bắt đầu|Giờ kết thúc|Lưu|Đã gửi|Lỗi|Mở|Chat 7 ngày|Quan tâm 7 ngày|Trả tiền 7 ngày|Đã tắt|Telegram đã nhận. Chỉ tính sau mở liên kết, trừ hoàn tiền.|Tỷ lệ mở",
+    ja:"初回ポイント|更新|Telegram 再訪通知|購読|有効|間隔（日）|上限回数|開始時|終了時（未満）|保存|受付|失敗|開封|7日会話|7日関心|7日決済|停止中|Telegram受付分。リンク経由の行動のみ。返金除外。|開封率",
+    ko:"첫 포인트|갱신|Telegram 복귀 알림|구독|활성화|간격(일)|시도 한도|시작 시|종료 시(제외)|저장|전송|실패|열기|7일 채팅|7일 관심|7일 결제|비활성|Telegram 접수 기준. 링크를 연 후의 행동만 집계하며 환불 제외.|열람률"
+  }[window.CandyI18n.locale.slice(0,2)]).split("|");
+  const kindName=i=>i<4?t[7+i]:l[i-4];
   const field=(i,html)=>`<label class="form-field">${t[i]}${html}</label>`;
   const form=write?`<form id="promo-form" class="panel stack"><div class="growth-fields">
-    ${field(41,'<select name="kind">'+kinds.map((v,i)=>`<option value="${v}">${t[7+i]}</option>`).join("")+'</select>')}
+    ${field(41,'<select name="kind">'+kinds.map((v,i)=>`<option value="${v}">${kindName(i)}</option>`).join("")+'</select>')}
     ${field(11,'<input required name="name" maxlength="60">')}
     ${field(12,'<select name="plan">'+d.plans.map(p=>`<option value="${e(p.id)}">${e(p.name)} · ${e(p.id)}</option>`).join("")+'</select>')}
     ${field(13,'<input required type="number" name="percent" min="1" max="90" value="10">')}
@@ -25,11 +33,23 @@ window.promoPage=async ctx=>{
   const rows=d.campaigns.map(c=>{
     const sum=k=>c.sales.reduce((n,v)=>n+v[k],0);
     const status=c.expires<=d.time?37:!c.active?38:c.starts>d.time?36:39;
-    const segment=t[1+d.groups.findIndex(g=>g.key===c.segment)];
-    const info=[t[7+kinds.indexOf(c.kind)],c.plan,c.kind==="recall"?c.threshold+"d":segment,c.code,c.cid,c.kind==="role"&&c.threshold,c.cap&&"≤"+c.cap].filter(Boolean).map(e).join(" · ");
+    const segment=c.kind==="firstPack"?l[0]:t[1+d.groups.findIndex(g=>g.key===c.segment)];
+    const info=[kindName(kinds.indexOf(c.kind)),c.plan,c.kind==="recall"?c.threshold+"d":segment,c.code,c.cid,c.kind==="role"&&c.threshold,c.cap&&"≤"+c.cap].filter(Boolean).map(e).join(" · ");
     const dates=[c.starts,c.expires].map(x=>new Date(x).toLocaleString()).join(" – ");
     const action=write && status!==37?`<button class="btn small secondary" data-toggle-promo="${c.id}" data-next="${!c.active}">${t[c.active?21:22]}</button>`:"";
     return `<tr><td><strong>${e(c.name)} · −${c.percent}%</strong><br>${info}<br>${dates}</td><td>${t[status]} ${action}</td>${[c.queued,c.claimed,c.viewed,c.clicked,c.interest,c.returned,c.dismissed,sum("orders"),sum("settled"),sum("refunds"),c.sales.map(s=>ctx.money(s.net,s.currency)).join(" · ")||"—",c.viewed?(100*sum("settled")/c.viewed).toFixed(1)+"%":"—"].map(v=>"<td>"+v+"</td>").join("")}</tr>`;
+  }).join("");
+  const reminders=d.campaigns.filter(c=>c.kind==="recall").map(c=>{
+    const r=d.push.rules.find(x=>x.campaign===c.id)||{};
+    const num=(i,k,v,min,max)=>`<label class="form-field">${l[i]}<input type="number" name="${k}" min="${min}" max="${max}" required value="${v}"></label>`;
+    const summary=[r.sent,r.failed,r.opened,r.chats,r.intents,r.paid].map((v,i)=>`<span>${l[10+i]} <strong>${v||0}</strong></span>`).join(" · ");
+    return `<article class="panel"><h3>${e(c.name)} · UTC</h3><form class="push-rule" data-campaign="${c.id}">
+      <fieldset class="growth-fields" ${write?"":"disabled"}>
+        <label><input type="checkbox" name="enabled" ${r.enabled?"checked":""}> ${l[4]}</label>
+        ${num(5,"cooldown",r.cooldown??7,1,90)}${num(6,"maximum",r.maximum??1,1,5)}
+        ${num(7,"firstHour",r.first_hour??5,0,23)}${num(8,"lastHour",r.last_hour??12,1,24)}
+        <button class="btn small" type="submit">${l[9]}</button>
+      </fieldset></form><p>${summary} · ${l[18]} ${r.sent?(100*r.opened/r.sent).toFixed(1)+"%":"—"}</p></article>`;
   }).join("");
   window.promoSave=async (body,b)=>{
     b.disabled=true;
@@ -38,7 +58,9 @@ window.promoPage=async ctx=>{
   };
   return `<section translate="no"><h1>${t[0]}</h1><div class="growth-fields">${d.groups.map((g,i)=>`<div class="panel">${t[i+1]}<h2>${g.n}</h2></div>`).join("")}</div>
     <p class="muted">${t[40]}</p><p role="alert" id="promo-error"></p>${form}
-    <div class="table-wrap"><table><thead><tr>${[23,35,24,25,26,27,28,29,43,30,31,32,33,34].map(i=>"<th>"+t[i]+"</th>").join("")}</tr></thead><tbody>${rows}</tbody></table></div>${rows?"":t[42]}</section>`;
+    <div class="table-wrap"><table><thead><tr>${[23,35,24,25,26,27,28,29,43,30,31,32,33,34].map(i=>"<th>"+t[i]+"</th>").join("")}</tr></thead><tbody>${rows}</tbody></table></div>${rows?"":t[42]}
+    <h2>${l[2]} · ${l[3]} ${d.push.subscribers}</h2>
+    <p class="muted">${d.push.enabled?"":l[16]} ${l[17]} /reminders · /stop</p>${reminders||t[42]}</section>`;
 };
 document.addEventListener("change",e=>{
   if(!e.target.matches("#promo-form [name=kind]"))return;
@@ -51,6 +73,14 @@ document.addEventListener("change",e=>{
   }
 });
 document.addEventListener("submit",e=>{
+  if(e.target.matches(".push-rule")){
+    e.preventDefault();
+    const f=e.target;
+    const b={action:"push",campaign:f.dataset.campaign,enabled:f.elements.enabled.checked};
+    for(const k of ["cooldown","maximum","firstHour","lastHour"])b[k]=Number(f.elements[k].value);
+    window.promoSave(b,f.querySelector("button"));
+    return;
+  }
   if(e.target.id!=="promo-form")return;
   e.preventDefault();
   const b=Object.fromEntries(new FormData(e.target));

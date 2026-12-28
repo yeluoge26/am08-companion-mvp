@@ -19,13 +19,18 @@ test('private bot and Mini App share a user, filter roles and enforce quota and 
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());
  db.exec("CREATE TABLE users(id TEXT PRIMARY KEY,name,email,role,created);CREATE TABLE user_admin(user_id,status);CREATE TABLE staff_roles(user_id);CREATE TABLE characters(id,name,owner_id);CREATE TABLE character_admin(character_id,status,rank);CREATE TABLE conversations(id,user_id,character_id);CREATE TABLE messages(id,content,conversation_id,role);INSERT INTO characters VALUES('a','A',NULL),('b','B',NULL),('c','C',NULL);INSERT INTO character_admin VALUES('c','draft',0)");
  const referrals=[];const sent=[],fail=(status)=>{throw Object.assign(Error(),{status})};let quota=true;
- const api=telegram({db,token,onReferral:(...args)=>referrals.push(args),origin:'https://example.org',fail,metrics:{touch(){}},community:{mask:m=>m.id==='hidden'?{...m,content:'[hidden]'}:m},create:person=>{db.exec("INSERT INTO users VALUES('u','U','u@example.org','user',0)");db.prepare("INSERT INTO telegram_users(tid,uid) VALUES(?,'u')").run(String(person.id))},visibleCharacter:id=>({id,name:id}),ageAccess:{rating:id=>({rating:id==='b'?'adult':'standard'})},conversation:()=>({id:'conv'}),reply:async(u,c,content,key)=>{assert.equal(key,'telegram-123');if(!quota)fail(402);return {assistantMessage:{content:'reply '+content}}},fetchImpl:async(url,options)=>{sent.push(JSON.parse(options.body));return Response.json({ok:true,result:true})}});
+ const preferences=[];
+ const api=telegram({db,token,recall:{command:(uid,cmd)=>{preferences.push([uid,cmd]);return ["Updated"]}},onReferral:(...args)=>referrals.push(args),origin:'https://example.org',fail,metrics:{touch(){}},community:{mask:m=>m.id==='hidden'?{...m,content:'[hidden]'}:m},create:person=>{db.exec("INSERT INTO users VALUES('u','U','u@example.org','user',0)");db.prepare("INSERT INTO telegram_users(tid,uid) VALUES(?,'u')").run(String(person.id))},visibleCharacter:id=>({id,name:id}),ageAccess:{rating:id=>({rating:id==='b'?'adult':'standard'})},conversation:()=>({id:'conv'}),reply:async(u,c,content,key)=>{assert.equal(key,'telegram-123');if(!quota)fail(402);return {assistantMessage:{content:'reply '+content}}},fetchImpl:async(url,options)=>{sent.push(JSON.parse(options.body));return Response.json({ok:true,result:true})}});
  const m={from:{id:12},chat:{id:12,type:'private'},text:'/start p_'+'a'.repeat(32)};
  const click=data=>api.update({callback_query:{id:'1',data,from:m.from,message:m}});
  await api.update({message:{...m,chat:{id:-1,type:'group'}}});assert.equal(sent.length,0);
  await api.update({message:m});assert.deepEqual(referrals,[[12,'p_'+'a'.repeat(32),'telegram']]);assert.match(sent.at(-1).text,/18/);
  await click('adult');assert.deepEqual(sent.at(-1).reply_markup.inline_keyboard.flat().map(x=>x.text),['A','打开 AM08 小程序']);
  assert.equal((await api.login({adult:true,initData:launch()})).id,'u');
+ await api.update({message:{...m,text:'/reminders'}});
+ await click('remind_on');
+ await api.update({message:{...m,text:'/stop'}});
+ assert.deepEqual(preferences,[['u','/reminders'],['u','remind_on'],['u','/stop']]);
  await click('pick:b');assert.match(sent.at(-1).text,/不可用/);
  await click('pick:a');await api.update({update_id:123,message:{...m,text:'你好'}});assert.equal(sent.at(-1).text,'reply 你好');
  db.exec("INSERT INTO conversations VALUES('conv','u','a'),('other','someone','a');INSERT INTO messages VALUES('m','来自小程序','conv','user'),('hidden','redacted','conv','assistant'),('another','private','other','user')");
@@ -47,7 +52,7 @@ test('Telegram sets a valid Mini App menu and continues polling on a rejected lo
  assert.equal(requests.find(r=>r.method==='setChatMenuButton').payload.menu_button.type,'web_app');
  const menus=requests.filter(r=>r.method==='setMyCommands').map(r=>r.payload);
  assert.deepEqual(menus.map(m=>m.language_code),['','en','zh','vi','ja','ko']);
- assert.ok(menus.every(m=>m.commands.length===6));
+ assert.ok(menus.every(m=>m.commands.length===8 && m.commands.at(-1).command==="stop"));
  assert.equal(requests.at(-1).method,'getUpdates');
 });
 

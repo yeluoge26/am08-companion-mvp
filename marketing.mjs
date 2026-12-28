@@ -1,5 +1,5 @@
 // Campaigns are immutable once launched. Pause instead of rewriting historical prices.
-export function createMarketing({db,one,all,run,now,id,fail,audit,transaction,management,visibleCharacter,publicRole}) {
+export function createMarketing({db,one,all,run,now,id,fail,audit,transaction,management,visibleCharacter,publicRole,recall}) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS promotions(
       id TEXT PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, plan TEXT NOT NULL,
@@ -20,6 +20,7 @@ export function createMarketing({db,one,all,run,now,id,fail,audit,transaction,ma
   const live="active=1 AND starts<=? AND expires>?";
   const segments={
     all:"1",
+    firstPack:"NOT EXISTS (SELECT 1 FROM orders o JOIN order_terms t ON t.order_id=o.id WHERE o.user_id=u.id AND t.paid_at IS NOT NULL AND json_extract(t.snapshot,'$.kind')='tokens')",
     new:"julianday(?) - julianday(u.created)<7",
     unpaid:"NOT EXISTS (SELECT 1 FROM orders o JOIN order_terms t ON t.order_id=o.id WHERE o.user_id=u.id AND t.paid_at IS NOT NULL)",
     paid:"EXISTS (SELECT 1 FROM orders o WHERE o.user_id=u.id AND o.status='paid')",
@@ -43,6 +44,7 @@ export function createMarketing({db,one,all,run,now,id,fail,audit,transaction,ma
   const integer=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
   function save(actor,b){
     return transaction(()=>{
+      if(b.action==="push")return recall.configure(actor,b);
       if(b.action==="toggle"){
         if(typeof b.id!=="string")fail(400,"Invalid campaign");
         if(typeof b.active!=="boolean" || !one("SELECT 1 FROM promotions WHERE id=?",b.id)) fail(400,"Invalid campaign");
@@ -52,14 +54,15 @@ export function createMarketing({db,one,all,run,now,id,fail,audit,transaction,ma
         return {id:b.id};
       }
       const {kind,plan,percent,threshold=7,cap=0}=b;
-      const segment=kind==="recall"?"dormant":kind==="first"?"unpaid":b.segment;
+      const segment=kind==="recall"?"dormant":kind==="first"?"unpaid":kind==="firstPack"?"firstPack":kind==="renewal"?"expired":b.segment;
       const code=kind==="coupon"?String(b.code||"").trim().toUpperCase():null;
       const name=typeof b.name==="string"?b.name.trim():"";
       const cid=kind==="role"?b.cid:null;
-      if(!["first","recall","coupon","role"].includes(kind)||!name||name.length>60||
+      if(!["first","recall","coupon","role","firstPack","renewal"].includes(kind)||!name||name.length>60||
         !Object.hasOwn(segments,segment)||(kind!=="recall"&&segment==="dormant")||
         typeof plan!=="string"||!management.plan(plan)?.active||!integer(percent,1,90)||
         !integer(threshold,1,365)||!integer(cap,0,1000000)) fail(400,"Invalid promotion");
+      if((kind==="firstPack"&&management.plan(plan).kind!=="tokens")||(kind==="renewal"&&management.plan(plan).kind!=="subscription"))fail(400,"Invalid product for campaign");
       if(code!==null && (!/^[A-Z0-9_-]{4,32}$/.test(code)||one("SELECT 1 FROM promotions WHERE code=?",code))) fail(400,"Invalid or duplicate coupon");
       if(kind==="role" && (typeof cid!=="string"||!one("SELECT id FROM characters WHERE id=? AND owner_id IS NULL",cid)||!management.published(cid)||!publicRole(cid))) fail(400,"Invalid character");
       const start=b.starts?Date.parse(b.starts):Date.parse(now()),end=Date.parse(b.expires);
@@ -75,6 +78,7 @@ export function createMarketing({db,one,all,run,now,id,fail,audit,transaction,ma
     const contact=one("SELECT * FROM promotion_contacts WHERE campaign=? AND uid=?",c.id,uid);
     if(c.kind==="recall" ? !contact?.queued : !audience(c.segment,7,uid)) return false;
     if(c.kind==="coupon" && !claim && !contact?.claimed) return false;
+    if(c.kind==="firstPack" && one("SELECT 1 FROM orders o JOIN order_terms t ON t.order_id=o.id WHERE o.user_id=? AND o.status='pending' AND json_extract(t.snapshot,'$.kind')='tokens'",uid))return false;
     if(c.kind==="first" && one("SELECT 1 FROM orders WHERE user_id=? AND status='pending'",uid)) return false;
     if(c.kind==="role"){
       try { visibleCharacter(c.cid,{id:uid}); } catch { return false; }
@@ -119,7 +123,7 @@ export function createMarketing({db,one,all,run,now,id,fail,audit,transaction,ma
   }
   function apply(uid,plan,b){
     if(one(`SELECT 1 FROM orders o JOIN promotion_orders a ON a.oid=o.id JOIN promotions c ON c.id=a.campaign
-      WHERE o.user_id=? AND o.status='pending' AND c.kind='first'`,uid))
+      WHERE o.user_id=? AND o.status='pending' AND (c.kind='first' OR (c.kind='firstPack' AND ?='tokens'))`,uid,plan.kind))
       fail(409,"Complete or cancel your pending first order.");
     if(!b.promotion)return plan;
     const offer=offers(uid).find(o=>o.plan===plan.id && o.id===b.promotion);
@@ -127,7 +131,7 @@ export function createMarketing({db,one,all,run,now,id,fail,audit,transaction,ma
     return {...plan,amount:offer.amount,promotion:offer.id,listPrice:plan.amount};
   }
   function report(){
-    const groups=Object.keys(segments).map(key=>({key,n:audience(key)}));
+    const groups=Object.keys(segments).filter(k=>k!=="firstPack").map(key=>({key,n:audience(key)}));
     const campaigns=all("SELECT * FROM promotions ORDER BY rowid DESC").map(c=>{
       const counts=one(`SELECT count(queued) queued,count(claimed) claimed,count(viewed) viewed,
         count(clicked) clicked,count(interest) interest,count(dismissed) dismissed FROM promotion_contacts WHERE campaign=?`,c.id);
@@ -141,7 +145,7 @@ export function createMarketing({db,one,all,run,now,id,fail,audit,transaction,ma
       return {...c,...counts,returned,sales};
     });
     const roles=all("SELECT id,name FROM characters WHERE owner_id IS NULL ORDER BY name").filter(r=>management.published(r.id)&&publicRole(r.id));
-    return {groups,campaigns,roles,plans:management.plans(),time:now()};
+    return {push:recall?.report(),groups,campaigns,roles,plans:management.plans(),time:now()};
   }
   return {queue,save,offers,event,apply,report};
 }

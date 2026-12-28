@@ -53,7 +53,7 @@ return function entry(req,res,url){
   return res.end(req.method==='HEAD'?'':html)
  }
  if(['/telegram','/telegram/'].includes(url.pathname)){
-  const html=web.html.replace('<head>','<head><script src="https://telegram.org/js/telegram-web-app.js?59"></script><script defer src="/telegram.js?v=partner2"></script>');
+  const html=web.html.replace('<head>','<head><script src="https://telegram.org/js/telegram-web-app.js?59"></script><script defer src="/telegram.js?v=reminders1"></script>');
   res.removeHeader('X-Frame-Options');
   res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy').replace("script-src 'self'", "script-src 'self' https://telegram.org").replace("frame-ancestors 'none'","frame-ancestors https://web.telegram.org https://*.web.telegram.org"));
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
