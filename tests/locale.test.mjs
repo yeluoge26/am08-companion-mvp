@@ -43,3 +43,19 @@ test('validated locale, isolation, exact-source fallback and all three provider 
  })));
  assert.equal(translated('角色'),'角色');
 });
+
+test('orientation filters have distinct reviewed labels in each locale',async()=>{
+ const window={};
+ const {runInNewContext}=await import('node:vm');
+ const {readFileSync}=await import('node:fs');
+ runInNewContext(readFileSync(new URL('../public/locales.js',import.meta.url),'utf8'),{window});
+ for(const [lang,labels] of Object.entries({
+  vi:['Dị tính','Đồng tính nam','Đồng tính nữ','Song tính','Toàn tính','Vô tính'],
+  ja:['異性愛','ゲイ','レズビアン','バイセクシュアル','パンセクシュアル','アセクシュアル'],
+  ko:['이성애','게이','레즈비언','양성애','범성애','무성애']
+ })){
+  const dict=window.AM08Locales[lang];
+  assert.deepEqual(['异性恋','男同性恋','女同性恋','双性恋','泛性恋','无性恋'].map(k=>dict[k]),labels);
+  assert.equal(dict.Heterosexual,labels[0]);
+ }
+});
