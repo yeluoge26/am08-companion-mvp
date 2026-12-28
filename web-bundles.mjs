@@ -23,7 +23,8 @@ export function webBundles(dir){
   return url;
  }
  const js=source=>store(Buffer.from(source),'js','text/javascript');
- const early=js(readFileSync(join(dir,'first-load.js'),'utf8'));
+ const early=readFileSync(join(dir,'first-load.js'),'utf8').trim().replace(/\r\n?/g,'\n');
+ const earlyHash="'sha256-"+createHash('sha256').update(early).digest('base64')+"'";
  const [base,system]=readFileSync(join(dir,'locales.js'),'utf8').split('window.AM08System=');
  const packs=JSON.parse(base.slice(base.indexOf('=')+1).trim().replace(/;$/,''));
  const urls={};
@@ -33,7 +34,12 @@ export function webBundles(dir){
  const localized='window.AM08Locales={};window.AM08LanguageFiles='+JSON.stringify(urls)+';window.AM08System='+system;
  bundle(/<link rel="stylesheet" href="\/([\w-]+\.css)(?:\?[^"]*)?">/g,'css','text/css',url=>'<link rel="stylesheet" href="'+url+'">');
  bundle(/<script defer src="\/([\w-]+\.js)(?:\?[^"]*)?"><\/script>/g,'js','text/javascript',url=>'<script defer src="'+url+'"></script>');
- html=html.replace('<link rel="stylesheet"', '<script defer src="'+early+'"></script><link rel="stylesheet"');
+ const css=html.match(/<link rel="stylesheet" href="(\/bundles\/\w+\.css)"/)[1];
+ const main=html.match(/<script defer src="(\/bundles\/\w+\.js)"/)[1];
+ function entry(lang,template){
+  const preload=Object.hasOwn(urls,lang)?'<link rel="preload" as="script" href="'+urls[lang]+'">':'';
+  return html.replace('<link rel="stylesheet"',()=>'<link rel="preload" as="style" href="'+css+'"><link rel="preload" as="script" href="'+main+'" fetchpriority="high">'+preload+template+'<script>'+early+'</script><link rel="stylesheet"');
+ }
  function send(req,res,pathname){
   const file=files.get(pathname);
   if(!file)return false;
@@ -44,5 +50,5 @@ export function webBundles(dir){
   res.end(req.method==='HEAD'?'':body);
   return true;
  }
- return {html,send};
+ return {html,send,entry,earlyHash};
 }

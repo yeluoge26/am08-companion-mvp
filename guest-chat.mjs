@@ -41,5 +41,5 @@ export function createGuestChat({db,fail,now,id,text,json,limit,clientIP,product
   }catch(e){replyError='AI service is temporarily unavailable. No guest quota used.';run("UPDATE guest_runs SET status='failed',error=? WHERE id=? AND status='pending'",replyError,rid);audit(null,'guest.reply.failed',cid,{guestId:g.id})}finally{clearInterval(timer);res.off('close',close)}
   try{visible(cid)}catch{assistantMessage=null;replyError='Content access was revoked'}g=one('SELECT * FROM guest_sessions WHERE id=?',g.id);const result={assistantMessage,replyError,replyReplaced:blocked,access:access(g)};if(!res.destroyed){if(stream){emit(replyError?'error':'done',result);res.end()}else json(res,201,result)}
  }
- return {handle};
+ return {handle,hasSession:req=>Boolean(session(req))};
 }

@@ -6,10 +6,12 @@ from playwright.sync_api import sync_playwright
 origin=sys.argv[1].rstrip('/')
 count=int(sys.argv[2])
 state=Path(sys.argv[3]) if len(sys.argv)>3 and not sys.argv[3].startswith("--") else None
+latency=int(os.environ.get('PERF_LATENCY_MS','150'))
+language=os.environ.get('PERF_LOCALE','zh-CN')
 def net(ctx,p):
     client=ctx.new_cdp_session(p)
     client.send('Network.enable')
-    client.send('Network.emulateNetworkConditions',dict(offline=False,latency=150,downloadThroughput=500000,uploadThroughput=125000,connectionType='cellular4g'))
+    client.send('Network.emulateNetworkConditions',dict(offline=False,latency=latency,downloadThroughput=500000,uploadThroughput=125000,connectionType='cellular4g'))
     client.send('Emulation.setCPUThrottlingRate',dict(rate=2))
 
 ready="""async kind=>{
@@ -29,8 +31,12 @@ ready="""async kind=>{
 }"""
 with sync_playwright() as pw:
     b=pw.chromium.launch(channel='chrome',headless=True)
-    opts=dict(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2,locale='zh-CN')
+    opts=dict(viewport={'width':390,'height':844},is_mobile=True,has_touch=True,device_scale_factor=2,locale=language)
     auth=state.read_text() if state and state.exists() else None
+    if auth:
+        snapshot=json.loads(auth)
+        snapshot['cookies']=[c for c in snapshot['cookies'] if c['name']!='am08_locale']
+        auth=json.dumps(snapshot)
     c=b.new_context(**opts,storage_state=json.loads(auth) if auth else None)
     page=c.new_page()
     page.goto(origin+'/#home',wait_until='domcontentloaded')

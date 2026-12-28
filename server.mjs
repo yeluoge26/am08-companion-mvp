@@ -1,7 +1,7 @@
 import {webBundles} from './web-bundles.mjs';
 import {createSquare} from './square.mjs';
 import { safetyReply } from './locale.mjs';
-import { withLocale, requestLocale, loadTranslations, roleTranslation, displayName, displayTags } from './locale.mjs';
+import { withLocale, documentLocale, requestLocale, loadTranslations, roleTranslation, displayName, displayTags } from './locale.mjs';
 import {telegram} from './telegram.mjs';
 import {EventEmitter} from 'node:events';
 import {createCharacterComments} from './character-comments.mjs';
@@ -172,6 +172,8 @@ const tg=telegram({db,token:process.env.TELEGRAM_BOT_TOKEN,origin:ORIGIN,fail,vi
  }
 });
 if(process.env.TELEGRAM_BOT_TOKEN&&process.env.TELEGRAM_POLLING!=='false')void tg.poll();
+function publicPlans(){return {plans:management.plans(),billingMode:process.env.CHECKOUT_URL?'external':process.env.ALLOW_MANUAL_SETTLEMENT==='true'?'manual':'unavailable',recurring:false}}
+function anonymousMe(){return {user:null,csrf:null,modelEnabled:modelConfig().enabled}}
 async function api(req,res,url){const route=url.pathname,method=req.method,session=getSession(req);const isWrite=!['GET','HEAD'].includes(method);
   let accessActor=session?.user_id||null;
   if(route.startsWith('/api/admin/')||route==='/api/auth/admin-login')res.once('finish',()=>{try{rbac.logAccess(accessActor,accessActor?rbac.identity(accessActor)?.role:null,method,route,res.statusCode)}catch{console.error('Staff access audit failed')}});
@@ -227,10 +229,10 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
     return json(res,200,{ok:true});
   }
   if(route==='/api/admin/me'&&method==='GET'){if(!session)return json(res,200,{user:null,csrf:null});const {user}=authenticate(req);if(user.role!=='admin')fail(403,'Administrator access required');return json(res,200,{user:{...user,staff:rbac.identity(user.id)},csrf:session.csrf})}
-  if(route==='/api/me'&&method==='GET'){if(!session)return json(res,200,{user:null,csrf:null,modelEnabled:modelConfig().enabled});const {user}=authenticate(req);return json(res,200,{user,csrf:session.csrf,balance:one('SELECT COALESCE(SUM(delta),0) AS value FROM ledger WHERE user_id=?',user.id).value,subscription:one('SELECT * FROM subscriptions WHERE user_id=?',user.id)||null,modelEnabled:modelConfig().enabled})}
+  if(route==='/api/me'&&method==='GET'){if(!session)return json(res,200,anonymousMe());const {user}=authenticate(req);return json(res,200,{user,csrf:session.csrf,balance:one('SELECT COALESCE(SUM(delta),0) AS value FROM ledger WHERE user_id=?',user.id).value,subscription:one('SELECT * FROM subscriptions WHERE user_id=?',user.id)||null,modelEnabled:modelConfig().enabled})}
   if(route==='/api/pricing/actions'&&method==='GET')return json(res,200,{rules:economy.rules()});
   if(route==='/api/token-packs'&&method==='GET')return json(res,200,{plans:management.plans().filter(p=>p.kind==='tokens'),billingMode:process.env.CHECKOUT_URL?'external':process.env.ALLOW_MANUAL_SETTLEMENT==='true'?'manual':'unavailable'});
-  if(route==='/api/plans'&&method==='GET')return json(res,200,{plans:management.plans(),billingMode:process.env.CHECKOUT_URL?'external':process.env.ALLOW_MANUAL_SETTLEMENT==='true'?'manual':'unavailable',recurring:false});
+  if(route==='/api/plans'&&method==='GET')return json(res,200,publicPlans());
   if(route==='/api/square'&&method==='GET')return json(res,200,square.list(url.searchParams,session?.user_id));
   if(route==='/api/characters'&&method==='GET'){
     const uid=session?.user_id||'';let rows=all("SELECT c.* FROM characters c LEFT JOIN character_admin a ON a.character_id=c.id WHERE c.owner_id=? OR (c.owner_id IS NULL AND COALESCE(a.status,'published')='published') ORDER BY CASE WHEN ?=1 THEN CASE COALESCE(a.persona_status,'draft') WHEN 'refined' THEN 2 WHEN 'reviewed' THEN 1 ELSE 0 END ELSE 0 END DESC,COALESCE(a.rank,0) DESC,c.created DESC",uid,Number(operations.config().preferReviewed));rows=rows.filter(c=>ageAccess.visible(c.id,uid)&&!community.blocked('character',c.id));const q=(url.searchParams.get('q')||'').toLowerCase();if(q)rows=rows.filter(c=>c.name.toLowerCase().includes(q));const category=url.searchParams.get('category');if(category==='anime')rows=rows.filter(c=>c.style==='Anime');if(category==='guys')rows=rows.filter(c=>c.gender==='male');if(category==='girls')rows=rows.filter(c=>c.gender==='female'&&c.style!=='Anime');return json(res,200,{characters:catalogCharacters(rows)})
@@ -381,13 +383,18 @@ function serve(req,res,url){
  if(!['GET','HEAD'].includes(req.method))fail(405,'Method not allowed');
  if(web.send(req,res,url.pathname))return;
  if(url.pathname==='/'||url.pathname==='/index.html'){
-  let html=web.html;
+  const lang=documentLocale(req);
+  let template='';
   // Only guest-visible cards. No member data or account-specific pages in HTML.
   if(req.method==='GET'&&!getSession(req)){
    const cards=square.list(new URLSearchParams(),null);
-   const payload=JSON.stringify(cards).replaceAll('<','\\u003c').replaceAll('&','\\u0026');
-   html=html.replace('</body>',()=>'<template id="guest-square" data-language="'+requestLocale(req)+'">'+payload+'</template></body>');
+   const initial={'/api/me':anonymousMe(),'/api/features':operations.features(),'/api/plans':publicPlans()};
+   const encode=value=>JSON.stringify(value).replaceAll('<','\\u003c').replaceAll('&','\\u0026');
+   template='<template id="guest-square" data-language="'+lang+'" data-consent="'+Number(guestChat.hasSession(req))+'">'+encode(cards)+'</template>';
+   template+='<template id="guest-config">'+encode(initial)+'</template>';
   }
+  const html=web.entry(lang,template);
+  res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy').replace("script-src 'self'", "script-src 'self' "+web.earlyHash));
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'});
   return res.end(req.method==='HEAD'?'':html)
  }
@@ -416,7 +423,7 @@ function serve(req,res,url){
  let protectedMedia=false;
  if(privateMedia){visibleCharacter(privateMedia[1],viewer?{id:viewer}:null);url=new URL(ageAccess.media(privateMedia[1],privateMedia[2],viewer),ORIGIN);protectedMedia=true}
 if(!['GET','HEAD'].includes(req.method))fail(405,'Method not allowed');let decoded;try{decoded=decodeURIComponent(url.pathname)}catch{fail(400,'Invalid path')}const asset=decoded.startsWith('/assets/'),root=asset?assetRoot:path.join(ROOT,'public');const rel=asset?decoded.slice(8):/^\/admin(?:\/.*)?$/.test(decoded)?'admin.html':decoded.slice(1);let file=path.resolve(root,rel||'index.html');if(!file.startsWith(root+path.sep)&&file!==root)fail(403,'Invalid path');if(asset&&!/^(cardland|demo)\/[A-Za-z0-9_.-]+$/.test(path.relative(assetRoot,file).split(path.sep).join('/')))fail(404,'Retired media');if(!fs.existsSync(file)||!fs.statSync(file).isFile()){if(asset||path.extname(decoded))fail(404,'File not found');file=path.join(ROOT,'public/index.html')}if(asset&&!protectedMedia&&ageAccess.assetRestricted('/assets/'+path.relative(assetRoot,file).split(path.sep).join('/')))fail(404,'Media not found');const stat=fs.statSync(file),type=mime(file);res.setHeader('Content-Type',type);res.setHeader('Cache-Control',protectedMedia?'private, no-store':asset?'public, max-age=31536000, immutable':url.searchParams.has('v')&&/^\/[\w-]+\.(js|css)$/.test(decoded)?'public, max-age=86400':'no-cache');res.setHeader('Accept-Ranges','bytes');let start=0,end=stat.size-1,status=200;if(req.headers.range){const m=req.headers.range.match(/^bytes=(\d*)-(\d*)$/);if(!m||!m[1]&&!m[2]){res.setHeader('Content-Range',`bytes */${stat.size}`);fail(416,'Invalid byte range')}if(!m[1])start=Math.max(0,stat.size-Number(m[2]));else start=Number(m[1]);if(m[1]&&m[2])end=Math.min(end,Number(m[2]));if(start>end||start>=stat.size){res.setHeader('Content-Range',`bytes */${stat.size}`);fail(416,'Invalid byte range')}status=206;res.setHeader('Content-Range',`bytes ${start}-${end}/${stat.size}`)}res.writeHead(status,{'Content-Length':end-start+1});if(req.method==='HEAD')return res.end();const stream=fs.createReadStream(file,{start,end});stream.on('error',()=>res.destroy());stream.pipe(res)}
-const server=http.createServer(async(req,res)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','same-origin');res.setHeader('Permissions-Policy','camera=(self), microphone=(self), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://web.sdk.qcloud.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://*.cloud-rtc.com wss://*.cloud-rtc.com https://*.cloud-rtc.net wss://*.cloud-rtc.net https://yun.tim.qq.com https://*.qcloud.com wss://*.qcloud.com https://*.tencentcloudapi.com https://*.rtc.qq.com wss://*.rtc.qq.com https://*.tencent.com https://*.myqcloud.com https://*.tencentcloud.com wss://*.tencentcloud.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");if(production)res.setHeader('Strict-Transport-Security','max-age=31536000');try{const url=new URL(req.url,ORIGIN);await withLocale(requestLocale(req),()=>url.pathname.startsWith('/api/')?api(req,res,url):serve(req,res,url))}catch(e){if(!res.headersSent){const status=e.status||500;if(status===500)console.error('Request failed:',e.message);json(res,status,{error:status===500?'Internal server error':e.message})}else res.destroy()}});
+const server=http.createServer(async(req,res)=>{res.setHeader('X-Content-Type-Options','nosniff');res.setHeader('X-Frame-Options','DENY');res.setHeader('Referrer-Policy','same-origin');res.setHeader('Permissions-Policy','camera=(self), microphone=(self), geolocation=()');res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' https://web.sdk.qcloud.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://*.cloud-rtc.com wss://*.cloud-rtc.com https://*.cloud-rtc.net wss://*.cloud-rtc.net https://yun.tim.qq.com https://*.qcloud.com wss://*.qcloud.com https://*.tencentcloudapi.com https://*.rtc.qq.com wss://*.rtc.qq.com https://*.tencent.com https://*.myqcloud.com https://*.tencentcloud.com wss://*.tencentcloud.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");if(production)res.setHeader('Strict-Transport-Security','max-age=31536000');try{const url=new URL(req.url,ORIGIN);await withLocale(['/','/index.html'].includes(url.pathname)?documentLocale(req):requestLocale(req),()=>url.pathname.startsWith('/api/')?api(req,res,url):serve(req,res,url))}catch(e){if(!res.headersSent){const status=e.status||500;if(status===500)console.error('Request failed:',e.message);json(res,status,{error:status===500?'Internal server error':e.message})}else res.destroy()}});
 server.requestTimeout=30000;server.headersTimeout=10000;server.listen(PORT,HOST,()=>console.log(`Companion MVP ready: http://${HOST}:${PORT} | AI configured: ${modelConfig().enabled}`));
 const cleanup=setInterval(()=>{run('DELETE FROM sessions WHERE expires<?',Date.now());run('DELETE FROM login_limits WHERE reset<?',Date.now());run('DELETE FROM password_resets WHERE expires<?',Date.now())},3600000);cleanup.unref();
 function stop(){server.close(()=>{db.close();process.exit(0)})}process.on('SIGTERM',stop);process.on('SIGINT',stop);

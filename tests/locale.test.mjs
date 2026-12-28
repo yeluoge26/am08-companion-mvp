@@ -4,7 +4,7 @@ import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
-import {roleTranslation,loadTranslations,requestLocale,withLocale,translated,fieldName} from '../locale.mjs';
+import {roleTranslation,loadTranslations,documentLocale,requestLocale,withLocale,translated,fieldName} from '../locale.mjs';
 import {generateReply,updateMemory,generateScene} from '../ai-provider.mjs';
 
 test('validated locale, isolation, exact-source fallback and all three provider requests',async t=>{
@@ -114,4 +114,34 @@ test('English system safety reply and Telegram labels do not fall back to Chines
   assert.equal(choose('菜单','Menu','メニュー','메뉴','Menu'),'Menu');
   assert.doesNotMatch(safetyReply('这部分内容不适合继续，我们换个安全的话题吧。'),/\p{Script=Han}/u);
  });
+});
+
+test('entry language follows the primary browser locale only on first visit',()=>{
+ for(const [header,expected] of [['ja-JP,en;q=0.8','ja'],['KO','ko'],['vi-VN','vi'],['en-US,ja','zh-CN']]){
+  const headers={'accept-language':header};
+  assert.equal(documentLocale({headers}),expected);
+  assert.equal(requestLocale({headers}),'zh-CN');
+  headers.cookie='other=1; am08_locale=en';
+  assert.equal(documentLocale({headers}),'en');
+  headers['x-am08-locale']='vi';
+  assert.equal(documentLocale({headers}),'vi');
+ }
+});
+
+test('entry preloads only the selected pack and pins the bootstrap script',async()=>{
+ const {webBundles}=await import('../web-bundles.mjs');
+ const {fileURLToPath}=await import('node:url');
+ const web=webBundles(fileURLToPath(new URL('../public/',import.meta.url)));
+ const packs=new Set();
+ for(const lang of ['vi','ja','ko']){
+  const html=web.entry(lang,'<template id="guest-square"></template>');
+  const early=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+  assert.equal(web.earlyHash,"'sha256-"+createHash('sha256').update(early).digest('base64')+"'");
+  assert.ok(html.indexOf('guest-square')<html.indexOf('<script>'));
+  const scripts=[...html.matchAll(/rel="preload" as="script" href="([^"]+)"/g)];
+  assert.equal(scripts.length,2);
+  packs.add(scripts[1][1]);
+  assert.ok(!web.html.includes(early));
+ }
+ assert.equal(packs.size,3);
 });

@@ -3,8 +3,9 @@ window.GuestChatUI=(()=>{
  const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  async function api(url,body){const r=(!body&&await window.firstRead?.(url))||await fetch(url,{method:body?'POST':'GET',headers:{'Content-Type':'application/json','X-Guest-CSRF':csrf||''},body:body?JSON.stringify(body):undefined});const d=await r.json();if(!r.ok)throw Object.assign(Error(d.error||'Request failed'),{status:r.status});if(d.csrf)csrf=d.csrf;return d}
  const message=m=>`<div class="snippet-bubble ${m.role==='user'?'mine':''}"><small>${m.role==='user'?'我':'AI 伙伴'}</small><p class="studio-copy" translate="no">${esc(m.content)}</p></div>`;
- async function page(cid,character){let d;
-  try{d=await api('/api/guest/characters/'+encodeURIComponent(cid))}
+ const read=cid=>api('/api/guest/characters/'+encodeURIComponent(cid));
+ async function page(cid,prefetched){let d;
+  try{if(prefetched?.error)throw prefetched.error;d=prefetched||await read(cid)}
   catch(err){
    if(err.status!==401)throw err;
    if(!await SiteEntry.ensure({force:true})){location.replace('#home');return ''}
@@ -24,5 +25,5 @@ const savedLog=document.querySelector('#guest-messages');if(savedLog)savedLog.sc
   });
  }
  window.addEventListener('hashchange',()=>controller?.abort());
- return {page,list,wire};
+ return {page,list,wire,read};
 })();

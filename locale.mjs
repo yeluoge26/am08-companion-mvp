@@ -11,6 +11,13 @@ export function normalizeLocale(value){
 export function requestLocale(req){
  return normalizeLocale(req.headers['x-am08-locale']||req.headers.cookie?.match(/(?:^|;\s*)am08_locale=([^;]+)/)?.[1]);
 }
+// Match the browser's first-visit default without changing API defaults.
+export function documentLocale(req){
+ const headers=req.headers;
+ if(headers['x-am08-locale']||/(?:^|;\s*)am08_locale=[^;]+/.test(headers.cookie||''))return requestLocale(req);
+ const first=(headers['accept-language']||'').split(/[-,;]/)[0].trim().toLowerCase();
+ return ['vi','ja','ko'].includes(first)?first:'zh-CN';
+}
 export const withLocale=(value,fn)=>context.run(normalizeLocale(value),fn);
 export const locale=()=>context.getStore()||'zh-CN';
 export const choose=(original,vi,ja,ko,en)=>({vi,ja,ko,en}[locale()]??original);

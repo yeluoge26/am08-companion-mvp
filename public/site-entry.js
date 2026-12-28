@@ -6,6 +6,7 @@ window.SiteEntry=(()=>{
    if(staticMode){
     try{if(sessionStorage.getItem('am08.site-entry.v1')==='adult')return confirmed=true}catch{}
    }else{
+    if(await window.takeGuestCheck?.())return confirmed=true;
     const response=await window.firstRead?.('/api/guest/session')||await fetch('/api/guest/session',{cache:'no-store'});
     if(response.ok&&(await response.json()).guest)return confirmed=true;
    }
