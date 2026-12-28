@@ -9,6 +9,7 @@
  let lang=['vi','ko','ja'].includes(prefix)?prefix:'zh-CN';
  try{lang=localStorage.getItem('candy-language')||lang}catch{}
  if(!['zh-CN','en','vi','ko','ja'].includes(lang))return;
+ window.routeAssets?.hint(page,lang);
  const reads=new Map();
  const start=url=>{
   const response=fetch(url,{credentials:'same-origin',cache:'no-store',headers:{'X-AM08-Locale':lang}}).catch(()=>null);
@@ -60,9 +61,12 @@
  const consent=start('/api/guest/session').then(r=>r?.ok?r.clone().json():null).catch(()=>null);
  if(page==='profile'){
   const url='/api/characters/'+id;
-  const profile=start(url).then(r=>r?.ok?r.clone().json():null).catch(()=>null);
+  const response=start(known?url+'?preview=1':url);
+  if(known)reads.set(url,response);
+  const profile=response.then(r=>r?.ok?r.clone().json():null).catch(()=>null);
   if(known){
-   start(url+'/preview');
+   reads.set(url+'/preview',profile.then(data=>data&&Object.hasOwn(data,'preview')?
+    new Response(JSON.stringify({preview:data.preview}),{headers:{'Content-Type':'application/json'}}):null));
    const card=JSON.parse(template.content.textContent).characters.find(c=>c.id===id);
    if(card?.thumb&&matchMedia('(max-width: 700px)').matches)preload(card.thumb);
    else profile.then(d=>{if(matchMedia('(max-width: 700px)').matches)preload(d?.character?.thumb)});

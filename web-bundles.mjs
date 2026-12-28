@@ -11,7 +11,7 @@ export function webBundles(dir){
  function bundle(pattern,extension,type,tag){
   const names=[...html.matchAll(pattern)].map(match=>match[1]);
   if(!names.length)return;
-  const body=Buffer.from(names.map(name=>name==='locales.js'?localized:readFileSync(join(dir,name),'utf8')).join(extension==='js'?'\n;\n':'\n'));
+  const body=Buffer.from(names.filter(name=>!lazy.has(name)).map(name=>name==='locales.js'?localized:readFileSync(join(dir,name),'utf8')).join(extension==='js'?'\n;\n':'\n'));
   const url=store(body,extension,type);
   let first=true;
   html=html.replace(pattern,()=>{if(!first)return '';first=false;return tag(url)});
@@ -23,22 +23,67 @@ export function webBundles(dir){
   return url;
  }
  const js=source=>store(Buffer.from(source),'js','text/javascript');
- const early=readFileSync(join(dir,'first-load.js'),'utf8').trim().replace(/\r\n?/g,'\n');
- const earlyHash="'sha256-"+createHash('sha256').update(early).digest('base64')+"'";
- const [base,system]=readFileSync(join(dir,'locales.js'),'utf8').split('window.AM08System=');
- const packs=JSON.parse(base.slice(base.indexOf('=')+1).trim().replace(/;$/,''));
- const urls={};
- for(const [locale,labels] of Object.entries(packs)){
-  urls[locale]=js('window.AM08Locales['+JSON.stringify(locale)+']='+JSON.stringify(labels)+';');
+ const read=name=>readFileSync(join(dir,name),'utf8');
+ const groups={
+  detail:['character-comments-ui.js','role-detail-ui.js'],
+  chat:['chat-media-ui.js','guest-chat-ui.js'],
+  calls:['call-listener.js','digital-human.js','voice-call.js'],
+  account:['age-access-ui.js'],
+  studio:['creative-ui.js']
+ };
+ const admin=['admin-ui.js','call-pool-ui.js','character-imports-ui.js','asset-library-ui.js','character-previews-ui.js'];
+ const lazy=new Set([...admin,...Object.values(groups).flat()]);
+ const scripts={},sources={};
+ for(const [key,names] of Object.entries(groups)){
+  sources[key]=names.map(read).join('\n;\n');
+  scripts[key]=js(sources[key]);
  }
- const localized='window.AM08Locales={};window.AM08LanguageFiles='+JSON.stringify(urls)+';window.AM08System='+system;
+ const app=read('app.js');
+ const section=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)+1));
+ const common=[app.slice(0,app.indexOf('function faq(')),read('site-entry.js'),read('password-ui.js'),read('h5.js'),read('telegram.js'),sources.studio.split('async function page')[0]].join('\n');
+ sources.chat+=section('async function chat(','function recovery(')+section('function accessText(','async function render(')+section('function anniversaryRow(','function legal(');
+ const adminSource=admin.map(read).join('\n');
+ const [base,system]=readFileSync(join(dir,'locales.js'),'utf8').split('window.AM08System=');
+ const dictionaries=JSON.parse(base.slice(base.indexOf('=')+1).trim().replace(/;$/,''));
+ const urls={},packs={},adminUrls={};
+ for(const [locale,labels] of Object.entries(dictionaries)){
+  const parts={base:{},detail:{},chat:{},calls:{},account:{},studio:{}};
+  for(const [key,value] of Object.entries(labels)){
+   const uses=Object.keys(sources).filter(k=>sources[k].includes(key));
+   if(!uses.length&&!app.includes(key)&&!common.includes(key)&&adminSource.includes(key))continue;
+   const target=common.includes(key)||uses.length>1?'base':uses[0]||'account';
+   parts[target][key]=value;
+  }
+  const pack=labels=>js('window.AM08Locales??={};Object.assign(window.AM08Locales['+JSON.stringify(locale)+']??={},JSON.parse('+JSON.stringify(JSON.stringify(labels))+'));');
+  urls[locale]=pack(parts.base);
+  delete parts.base;
+  packs[locale]=Object.fromEntries(Object.entries(parts).map(([group,labels])=>[group,pack(labels)]));
+  // Combine small route scripts and their strings to avoid an extra connection.
+  for(const group of ['chat','detail']){
+   const labels=files.get(packs[locale][group]).body.toString();
+   packs[locale][group]=js(labels+'\nif(!window.'+(group==='chat'?'GuestChatUI':'RoleDetailUI')+'){\n'+sources[group]+'\n}');
+  }
+  adminUrls[locale]=pack(labels);
+ }
+ const loader=read('route-loader.js').trim()+'('+JSON.stringify({scripts,packs})+');\n';
+ const early=(loader+read('first-load.js').trim()).replace(/\r\n?/g,'\n');
+ const earlyHash="'sha256-"+createHash('sha256').update(early).digest('base64')+"'";
+ const config=files=>'window.AM08Locales={};window.AM08LanguageFiles='+JSON.stringify(files)+';window.AM08System='+system;
+ const localized='if(!window.routeAssets){'+loader+'}\n'+config(urls);
+ const adminConfig=js(config(adminUrls));
  bundle(/<link rel="stylesheet" href="\/([\w-]+\.css)(?:\?[^"]*)?">/g,'css','text/css',url=>'<link rel="stylesheet" href="'+url+'">');
  bundle(/<script defer src="\/([\w-]+\.js)(?:\?[^"]*)?"><\/script>/g,'js','text/javascript',url=>'<script defer src="'+url+'"></script>');
  const css=html.match(/<link rel="stylesheet" href="(\/bundles\/\w+\.css)"/)[1];
  const main=html.match(/<script defer src="(\/bundles\/\w+\.js)"/)[1];
+ // Keep language switching independent, but cold starts need just one script.
+ const variants={};
+ for(const [lang,url] of Object.entries(urls)){
+  const code=files.get(main).body.toString();
+  variants[lang]=js(code.replace(config(urls),()=>config(urls)+'\n;'+files.get(url).body.toString()));
+ }
  function entry(lang,template){
-  const preload=Object.hasOwn(urls,lang)?'<link rel="preload" as="script" href="'+urls[lang]+'">':'';
-  return html.replace('<link rel="stylesheet"',()=>'<link rel="preload" as="style" href="'+css+'"><link rel="preload" as="script" href="'+main+'" fetchpriority="high">'+preload+template+'<script>'+early+'</script><link rel="stylesheet"');
+  const selected=Object.hasOwn(variants,lang)?variants[lang]:main;
+  return html.replaceAll(main,selected).replace('<link rel="stylesheet"',()=>'<link rel="preload" as="style" href="'+css+'"><link rel="preload" as="script" href="'+selected+'" fetchpriority="high">'+template+'<script>'+early+'</script><link rel="stylesheet"');
  }
  function send(req,res,pathname){
   const file=files.get(pathname);
@@ -50,5 +95,5 @@ export function webBundles(dir){
   res.end(req.method==='HEAD'?'':body);
   return true;
  }
- return {html,send,entry,earlyHash};
+ return {html,send,entry,earlyHash,adminConfig};
 }

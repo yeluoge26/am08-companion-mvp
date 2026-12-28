@@ -52,7 +52,7 @@ export function createSquare({db,data,access,community,operations,displayName,di
   res.setHeader('ETag',etag);
   // Only public, content-addressed portraits. Keep revocation lag bounded.
   res.setHeader('Cache-Control','private, no-cache, must-revalidate');
-  res.setHeader('Cloudflare-CDN-Cache-Control','public, max-age=60, must-revalidate');
+  if(!req.url?.includes('?'))res.setHeader('Cloudflare-CDN-Cache-Control','public, max-age=60, must-revalidate');
   if(req.headers['if-none-match']===etag){res.writeHead(304);return res.end()}
   res.writeHead(200,{'Content-Type':'image/webp','Content-Length':stat.size});
   if(req.method==='HEAD')return res.end();

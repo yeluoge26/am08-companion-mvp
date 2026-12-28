@@ -139,8 +139,8 @@ test('entry preloads only the selected pack and pins the bootstrap script',async
   assert.equal(web.earlyHash,"'sha256-"+createHash('sha256').update(early).digest('base64')+"'");
   assert.ok(html.indexOf('guest-square')<html.indexOf('<script>'));
   const scripts=[...html.matchAll(/rel="preload" as="script" href="([^"]+)"/g)];
-  assert.equal(scripts.length,2);
-  packs.add(scripts[1][1]);
+  assert.equal(scripts.length,1);
+  packs.add(scripts[0][1]);
   assert.ok(!web.html.includes(early));
  }
  assert.equal(packs.size,3);

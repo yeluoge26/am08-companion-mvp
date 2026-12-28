@@ -5,7 +5,7 @@ window.GuestChatUI=(()=>{
  const message=m=>`<div class="snippet-bubble ${m.role==='user'?'mine':''}"><small>${m.role==='user'?'我':'AI 伙伴'}</small><p class="studio-copy" translate="no">${esc(m.content)}</p></div>`;
  const read=cid=>api('/api/guest/characters/'+encodeURIComponent(cid));
  async function page(cid,prefetched){let d;
-  try{if(prefetched?.error)throw prefetched.error;d=prefetched||await read(cid)}
+  try{if(prefetched?.error)throw prefetched.error;d=prefetched||await read(cid);if(d.csrf)csrf=d.csrf}
   catch(err){
    if(err.status!==401)throw err;
    if(!await SiteEntry.ensure({force:true})){location.replace('#home');return ''}

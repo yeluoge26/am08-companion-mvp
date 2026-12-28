@@ -1,0 +1,11 @@
+[Unit]
+Description=Keep AM08 public square thumbnails warm at the local Cloudflare edge
+
+[Timer]
+OnBootSec=25s
+OnUnitActiveSec=61s
+AccuracySec=1s
+Unit=am08-square-warm.service
+
+[Install]
+WantedBy=timers.target
