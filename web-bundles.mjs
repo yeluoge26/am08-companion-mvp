@@ -11,7 +11,7 @@ export function webBundles(dir){
  function bundle(pattern,extension,type,tag){
   const names=[...html.matchAll(pattern)].map(match=>match[1]);
   if(!names.length)return;
-  const body=Buffer.from(names.filter(name=>!lazy.has(name)).map(name=>name==='locales.js'?localized:readFileSync(join(dir,name),'utf8')).join(extension==='js'?'\n;\n':'\n'));
+  const body=Buffer.from(names.filter(name=>!lazy.has(name)).map(name=>name==='locales.js'?localized:name==='i18n.js'?compact:readFileSync(join(dir,name),'utf8')).join(extension==='js'?'\n;\n':'\n'));
   const url=store(body,extension,type);
   let first=true;
   html=html.replace(pattern,()=>{if(!first)return '';first=false;return tag(url)});
@@ -69,7 +69,18 @@ export function webBundles(dir){
  const early=(loader+read('first-load.js').trim()).replace(/\r\n?/g,'\n');
  const earlyHash="'sha256-"+createHash('sha256').update(early).digest('base64')+"'";
  const config=files=>'window.AM08Locales={};window.AM08LanguageFiles='+JSON.stringify(files)+';window.AM08System='+system;
- const localized='if(!window.routeAssets){'+loader+'}\n'+config(urls);
+ // Only load the legacy Chinese and English dictionaries when selected.
+ const runtime=read('i18n.js');
+ const dictionary=(start,stop)=>runtime.slice(runtime.indexOf(start),runtime.indexOf(stop));
+ const chinese=dictionary('const zh =','const available=');
+ const english=dictionary('const creativeEnglish=','const system=');
+ if(!chinese||!english)throw Error('Missing language dictionary boundaries');
+ urls['zh-CN']=js('(()=>{'+chinese+'Object.assign(window.am08Zh,zh)})();');
+ urls.en=js(files.get(urls.en).body.toString()+'\n;(()=>{'+english+'Object.assign(window.am08En,creativeEnglish)})();');
+ const compact=runtime.replace(chinese,'const zh=window.am08Zh;\n')
+  .replace(english,'const creativeEnglish=window.am08En;\n')
+  .replace('!url||window.AM08Locales?.[lang]',"!url||window.AM08Locales?.[lang]||(lang==='zh-CN'&&Object.keys(zh).length)");
+ const localized='if(!window.routeAssets){'+loader+'}\nwindow.am08Zh={};window.am08En={};'+config(urls);
  const adminConfig=js(config(adminUrls));
  bundle(/<link rel="stylesheet" href="\/([\w-]+\.css)(?:\?[^"]*)?">/g,'css','text/css',url=>'<link rel="stylesheet" href="'+url+'">');
  bundle(/<script defer src="\/([\w-]+\.js)(?:\?[^"]*)?"><\/script>/g,'js','text/javascript',url=>'<script defer src="'+url+'"></script>');
@@ -85,6 +96,22 @@ export function webBundles(dir){
   const selected=Object.hasOwn(variants,lang)?variants[lang]:main;
   return html.replaceAll(main,selected).replace('<link rel="stylesheet"',()=>'<link rel="preload" as="style" href="'+css+'"><link rel="preload" as="script" href="'+selected+'" fetchpriority="high">'+template+'<script>'+early+'</script><link rel="stylesheet"');
  }
+ const cold=new Map();
+ for(const [lang,url] of Object.entries(variants)){
+  const code=files.get(url).body.toString().replace(/\r\n?/g,'\n');
+  if(/<\/script/i.test(code))continue;
+  const hash="'sha256-"+createHash('sha256').update(code).digest('base64')+"'";
+  const page=entry(lang,'<!--initial-data-->').replace('<link rel="preload" as="script" href="'+url+'" fetchpriority="high">','')
+   .replace('<link rel="preload" as="style" href="'+css+'">','')
+   .replace('<link rel="stylesheet" href="'+css+'">',()=>'<style>'+files.get(css).body.toString()+'</style>')
+   .replace('<script defer src="'+url+'"></script>','')
+   .replace('</body>',()=>'<script>'+code+'</script></body>');
+  cold.set(lang,{page,hash});
+ }
+ function firstVisit(lang,template){
+  const variant=cold.get(lang);
+  if(variant)return {html:variant.page.replace('<!--initial-data-->',()=>template),hash:variant.hash};
+ }
  function send(req,res,pathname){
   const file=files.get(pathname);
   if(!file)return false;
@@ -95,5 +122,5 @@ export function webBundles(dir){
   res.end(req.method==='HEAD'?'':body);
   return true;
  }
- return {html,send,entry,earlyHash,adminConfig,adminI18n:js(read('i18n.js'))};
+ return {html,send,entry,firstVisit,earlyHash,adminConfig,adminI18n:js(read('i18n.js'))};
 }

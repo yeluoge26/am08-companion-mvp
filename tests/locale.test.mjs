@@ -142,6 +142,18 @@ test('entry preloads only the selected pack and pins the bootstrap script',async
   assert.equal(scripts.length,1);
   packs.add(scripts[0][1]);
   assert.ok(!web.html.includes(early));
+  const first=web.firstVisit(lang,'<template id="guest-square">test</template>');
+  assert.ok(first.html.includes('<style>'));
+  assert.ok(!first.html.includes('<script defer src='));
+  const inline=[...first.html.matchAll(/<script>([\s\S]*?)<\/script>/g)];
+  assert.equal(inline.length,2);
+  for(const [index,match] of inline.entries()){
+   assert.equal([web.earlyHash,first.hash][index],"'sha256-"+createHash('sha256').update(match[1]).digest('base64')+"'");
+   assert.doesNotThrow(()=>new Function(match[1]));
+  }
+  assert.equal(first.hash,web.firstVisit(lang,'<template>other</template>').hash);
+  assert.ok(!first.html.includes('const creativeEnglish={'));
+  assert.ok(!first.html.includes('const zh = Object.fromEntries'));
  }
  assert.equal(packs.size,3);
 });

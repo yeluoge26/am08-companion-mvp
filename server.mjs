@@ -1,3 +1,4 @@
+import {brotliCompress,constants as compression} from 'node:zlib';
 import {edgePurge} from './edge-purge.mjs';
 import {webBundles} from './web-bundles.mjs';
 import {createSquare} from './square.mjs';
@@ -406,8 +407,19 @@ function serve(req,res,url){
    template='<template id="guest-square" data-language="'+lang+'" data-consent="'+Number(guestChat.hasSession(req))+'">'+encode(cards)+'</template>';
    template+='<template id="guest-config">'+encode(initial)+'</template>';
   }
-  const html=web.entry(lang,template);
-  res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy').replace("script-src 'self'", "script-src 'self' "+web.earlyHash));
+  const cold=template&&!/(?:^|;\s*)am08_locale=/.test(req.headers.cookie||'')&&
+   /(?:^|,)\s*br\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')&&web.firstVisit(lang,template);
+  const html=cold?.html||web.entry(lang,template);
+  const hashes=web.earlyHash+(cold?' '+cold.hash:'');
+  res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy').replace("script-src 'self'", "script-src 'self' "+hashes));
+  if(cold){
+   brotliCompress(html,{params:{[compression.BROTLI_PARAM_QUALITY]:4}},(err,bytes)=>{
+    if(res.destroyed)return;
+    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Vary':'Accept-Encoding',...(!err?{'Content-Encoding':'br'}:{})});
+    res.end(err?html:bytes);
+   });
+   return;
+  }
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'});
   return res.end(req.method==='HEAD'?'':html)
  }
