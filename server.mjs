@@ -391,7 +391,7 @@ function serve(req,res,url){
  if(!['GET','HEAD'].includes(req.method))fail(405,'Method not allowed');
  if(web.send(req,res,url.pathname))return;
  if(/^\/admin(?:\/.*|\.html)?$/.test(url.pathname)){
-  const body=fs.readFileSync(path.join(ROOT,'public/admin.html'),'utf8').replace(/\/locales\.js\?[^"]+/,web.adminConfig);
+  const body=fs.readFileSync(path.join(ROOT,'public/admin.html'),'utf8').replace(/\/locales\.js\?[^"]+/,web.adminConfig).replace(/\/i18n\.js\?[^"]+/,web.adminI18n);
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'});
   return res.end(req.method==='HEAD'?'':body);
  }

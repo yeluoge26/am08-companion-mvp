@@ -95,5 +95,5 @@ export function webBundles(dir){
   res.end(req.method==='HEAD'?'':body);
   return true;
  }
- return {html,send,entry,earlyHash,adminConfig};
+ return {html,send,entry,earlyHash,adminConfig,adminI18n:js(read('i18n.js'))};
 }
