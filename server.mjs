@@ -377,8 +377,15 @@ function serve(req,res,url){
  if(!['GET','HEAD'].includes(req.method))fail(405,'Method not allowed');
  if(web.send(req,res,url.pathname))return;
  if(url.pathname==='/'||url.pathname==='/index.html'){
-  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});
-  return res.end(req.method==='HEAD'?'':web.html)
+  let html=web.html;
+  // Only guest-visible cards. No member data or account-specific pages in HTML.
+  if(req.method==='GET'&&!getSession(req)){
+   const cards=square.list(new URLSearchParams(),null);
+   const payload=JSON.stringify(cards).replaceAll('<','\\u003c').replaceAll('&','\\u0026');
+   html=html.replace('</body>',()=>'<template id="guest-square" data-language="'+requestLocale(req)+'">'+payload+'</template></body>');
+  }
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'});
+  return res.end(req.method==='HEAD'?'':html)
  }
  if(['/telegram','/telegram/'].includes(url.pathname)){
   const html=web.html.replace('<head>','<head><script src="https://telegram.org/js/telegram-web-app.js?59"></script><script defer src="/telegram.js?v=consent1"></script>');

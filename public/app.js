@@ -67,11 +67,27 @@ async function fetchSquare(key,page=1){
  const result=await api('/api/square?'+key+'&page='+page);
  return {...result,key}
 }
+function initialSquare(key){
+ const template=$('#guest-square');
+ template?.remove();
+ const defaults=new URLSearchParams(key);
+ if(!template||template.dataset.language!==window.CandyI18n.locale||
+   ['category','orientation','style'].some(k=>defaults.get(k)!=='all')||defaults.get('q')||defaults.get('sort')!=='rank')return fetchSquare(key);
+ const data=JSON.parse(template.content.textContent);
+ // Let visible portraits download alongside account and plan requests.
+ for(const card of data.characters.slice(0,4)){
+  if(!card.thumb)continue;
+  const link=document.createElement('link');
+  link.rel='preload';link.as='image';link.href=card.thumb;link.fetchPriority='high';
+  document.head.append(link)
+ }
+ return {...data,key}
+}
 async function refresh(){
  const [page,id]=route();
  const profileId=!STATIC&&page==='profile'&&id?id:null;
  const squareRequest=!STATIC&&squareRoutes.includes(page)?squareKey(squareCategory(id)):null;
- const catalog=squareRequest?fetchSquare(squareRequest):profileId?api('/api/characters/'+encodeURIComponent(profileId)).then(
+ const catalog=squareRequest?initialSquare(squareRequest):profileId?api('/api/characters/'+encodeURIComponent(profileId)).then(
   ({character})=>[character],err=>{if(err.status===404)return [];throw err}
  ):api('/api/characters').then(r=>r.characters);
  const [features,result,productData,list]=await Promise.all([
@@ -335,5 +351,5 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-acti
 $('#modal').addEventListener('click',e=>{if(e.target===$('#modal')){const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()}});
 window.addEventListener('hashchange',()=>{activeChatController?.abort();render()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')document.body.classList.remove('mobile-menu')});
-(async()=>{try{await window.telegramBootstrap?.();if(STATIC&&!window.CANDY_DATA)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/data.js';script.onload=resolve;script.onerror=()=>reject(Error('Unable to load character catalog'));document.head.append(script)});if(STATIC)Object.assign(D,window.CANDY_DATA);await refresh();entryReady=true;await render(true)}catch(e){$('#app').innerHTML=`<div class="error-page"><h1>Unable to connect</h1><p>${esc(e.message)}</p><p>Start the MVP server with <code>npm start</code>, or open the separate offline static version.</p></div>`}})();
+(async()=>{try{await window.telegramBootstrap?.();if(STATIC&&!window.CANDY_DATA)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/data.js';script.onload=resolve;script.onerror=()=>reject(Error('Unable to load character catalog'));document.head.append(script)});if(STATIC)Object.assign(D,window.CANDY_DATA);if(!squareRoutes.includes(route()[0]))$('#guest-square')?.remove();await refresh();entryReady=true;await render(true)}catch(e){$('#app').innerHTML=`<div class="error-page"><h1>Unable to connect</h1><p>${esc(e.message)}</p><p>Start the MVP server with <code>npm start</code>, or open the separate offline static version.</p></div>`}})();
 })();
