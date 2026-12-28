@@ -54,4 +54,3 @@ export function createSquare({db,data,access,community,operations,displayName,di
  }
  return {list,serve};
 }
-

@@ -1,3 +1,4 @@
+import {webBundles} from './web-bundles.mjs';
 import {createSquare} from './square.mjs';
 import { safetyReply } from './locale.mjs';
 import { withLocale, requestLocale, loadTranslations, roleTranslation, displayName, displayTags } from './locale.mjs';
@@ -371,10 +372,16 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
 
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.mp4':'video/mp4','.webm':'video/webm','.ico':'image/x-icon','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.m4a':'audio/mp4'};
 function mime(file){if(MIME[path.extname(file)])return MIME[path.extname(file)];const fd=fs.openSync(file,'r'),b=Buffer.alloc(16);fs.readSync(fd,b,0,16,0);fs.closeSync(fd);if(b.toString('ascii',0,4)==='RIFF')return 'image/webp';if(b[0]===0xff&&b[1]===0xd8)return 'image/jpeg';if(b[0]===137&&b.toString('ascii',1,4)==='PNG')return 'image/png';if(b.toString('ascii',4,8)==='ftyp')return 'video/mp4';return 'application/octet-stream'}
+const web=webBundles(path.join(ROOT,'public'));
 function serve(req,res,url){
  if(!['GET','HEAD'].includes(req.method))fail(405,'Method not allowed');
+ if(web.send(req,res,url.pathname))return;
+ if(url.pathname==='/'||url.pathname==='/index.html'){
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-cache'});
+  return res.end(req.method==='HEAD'?'':web.html)
+ }
  if(['/telegram','/telegram/'].includes(url.pathname)){
-  const html=fs.readFileSync(path.join(ROOT,'public/index.html'),'utf8').replace('<head>','<head><script src="https://telegram.org/js/telegram-web-app.js?59"></script><script defer src="/telegram.js?v=consent1"></script>');
+  const html=web.html.replace('<head>','<head><script src="https://telegram.org/js/telegram-web-app.js?59"></script><script defer src="/telegram.js?v=consent1"></script>');
   res.removeHeader('X-Frame-Options');
   res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy').replace("script-src 'self'", "script-src 'self' https://telegram.org").replace("frame-ancestors 'none'","frame-ancestors https://web.telegram.org https://*.web.telegram.org"));
   res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});

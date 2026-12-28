@@ -40,4 +40,3 @@ for (src,) in paths:
         failed += 1
         print(name, type(exc).__name__)
 print("Thumbnails", count, "bytes", saved, "errors", failed)
-

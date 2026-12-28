@@ -100,7 +100,8 @@ function toolbar(base='explore'){return `<section class="character-filters" aria
 function results(){
  if(STATIC)return grid(filtered());
  const {characters:items,page,pages,total}=squareData;
- const controls='<div class="square-pagination"><button type="button" class="chip" data-step="-1" '+(page<=1?'disabled':'')+'>Previous</button><span aria-live="polite">'+page+' / '+pages+' · '+total+'</span><button type="button" class="chip" data-step="1" '+(page>=pages?'disabled':'')+'>Next</button></div>';
+ const next=({'zh-CN':'下一页',en:'Next',vi:'Trang sau',ja:'次へ',ko:'다음 페이지'})[window.CandyI18n.locale];
+ const controls='<div class="square-pagination"><button type="button" class="chip" data-step="-1" '+(page<=1?'disabled':'')+'>Previous</button><span aria-live="polite">'+page+' / '+pages+' · '+total+'</span><button type="button" class="chip" data-step="1" '+(page>=pages?'disabled':'')+'><span translate="no">'+next+'</span></button></div>';
  return items.length?grid(items)+controls:'<p class="muted">No matching characters.</p>'
 }
 function watchSquare(){
