@@ -33,3 +33,20 @@ test('private bot and Mini App share a user, filter roles and enforce quota and 
  quota=false;await api.update({update_id:123,message:{...m,text:'你好'}});assert.match(sent.at(-1).text,/额度/);
  db.exec("INSERT INTO user_admin VALUES('u','suspended')");await assert.rejects(api.login({adult:true,initData:launch()}),e=>e.status===403);
 });
+
+test('Telegram sets a valid Mini App menu and continues polling on a rejected locale',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ const requests=[],controller=new AbortController();
+ const bot=telegram({db,origin:'https://example.test',token,fetchImpl:async(url,opts)=>{
+  const method=url.split('/').pop(),payload=JSON.parse(opts.body);
+  requests.push({method,payload});
+  if(method==='getUpdates')controller.abort();
+  return {ok:payload.language_code!=='vi',status:400,json:async()=>({ok:true,result:method==='getUpdates'?[]:{}})};
+ }});
+ await bot.poll(controller.signal);
+ assert.equal(requests.find(r=>r.method==='setChatMenuButton').payload.menu_button.type,'web_app');
+ const menus=requests.filter(r=>r.method==='setMyCommands').map(r=>r.payload);
+ assert.deepEqual(menus.map(m=>m.language_code),['','en','zh','vi','ja','ko']);
+ assert.ok(menus.every(m=>m.commands.length===6));
+ assert.equal(requests.at(-1).method,'getUpdates');
+});

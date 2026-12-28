@@ -95,13 +95,14 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
    return send(({402:choose('免费额度已用完，请在小程序查看会员和邀请码。','Đã hết lượt. Xem gói thành viên và mã mời trong ứng dụng.','無料回数を使い切りました。ミニアプリで会員情報と招待コードを確認してください。','무료 횟수를 모두 사용했습니다. 미니 앱에서 멤버십 및 초대 코드를 확인하세요.','Free replies used up. See membership and invitations in the Mini App.'),403:choose('账号或内容暂不可用。','Tài khoản hoặc nội dung không khả dụng.','アカウントまたはコンテンツは利用できません。','계정 또는 콘텐츠를 사용할 수 없습니다.','Account or content unavailable.'),404:choose('该角色已不可用，请用 /roles 重新选择。','Nhân vật không khả dụng. Chọn lại bằng /roles.','このキャラクターは利用できません。/roles で再選択してください。','이 캐릭터는 이용할 수 없습니다. /roles 로 다시 선택하세요.','This character is unavailable. Choose another with /roles.'),429:choose('发送过快，请稍后再试。','Gửi quá nhanh. Thử lại sau.','送信が速すぎます。しばらくお待ちください。','너무 빠릅니다. 잠시 후 다시 시도하세요.','Too many messages. Try again shortly.')})[e.status]||choose('本次消息未能处理，请检查内容或稍后重试。','Không thể xử lý. Kiểm tra hoặc thử lại sau.','処理できません。内容を確認するか後で再試行してください。','처리할 수 없습니다. 내용을 확인하거나 나중에 다시 시도하세요.','Message could not be processed. Check the content or try again later.'));
   }
  }
- async function poll(){
+ async function poll(signal){
   if(!token)return;
   const bot=token.split(':')[0];let configured=false;
-  for(;;)try{
+  while(!signal?.aborted)try{
    if(!configured){
     const info=await api('getWebhookInfo',{});if(info.url){console.error('Telegram webhook already in use; polling disabled');return}
-    await api('setChatMenuButton',{menu_button:{...app(),text:'AM08'}});
+    const setup=async(method,body)=>{try{await api(method,body)}catch{console.error('Telegram menu setup failed',method,body.language_code||'default')}};
+    await setup('setChatMenuButton',{menu_button:{type:'web_app',...app(),text:'AM08'}});
     const commands=['start','roles','search','history','me','help'];
     const descriptions={
      en:['Get started','Characters','Search by name','Recent chat','My quota','Help'],
@@ -110,8 +111,8 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
      ja:['はじめる','キャラクター一覧','名前で検索','最近の会話','利用残量','ヘルプ'],
      ko:['시작하기','캐릭터 목록','이름으로 검색','최근 대화','내 이용 한도','도움말']
     };
-    for(const [language_code,labels] of Object.entries(descriptions)){
-     await api('setMyCommands',{language_code:language_code==='en'?'':language_code,commands:commands.map((command,i)=>({command,description:labels[i]}))});
+    for(const [language_code,labels] of Object.entries({'':descriptions.en,...descriptions})){
+     await setup('setMyCommands',{language_code,commands:commands.map((command,i)=>({command,description:labels[i]}))});
     }
     configured=true;
    }
