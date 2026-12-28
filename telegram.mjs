@@ -48,6 +48,15 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
    metrics.touch(u.id);
    const text=m.text?.trim()||'',cmd=cb?cb.data:text.split(/\s/)[0].split('@')[0];
    const standard=cid=>{const c=visibleCharacter(cid,u);if(c.owner_id||ageAccess.rating(cid).rating!=='standard')fail(404,'Unavailable');return c};
+   if(cmd==='/history'){
+    if(!u.selected)return send('请先用 /roles 选择角色。');
+    const c=standard(u.selected);
+    const conv=one('SELECT id FROM conversations WHERE user_id=? AND character_id=?',u.id,c.id);
+    if(!conv)return send('暂无记录，请先选择角色开始聊天。');
+    const rows=db.prepare("SELECT * FROM messages WHERE conversation_id=? AND role IN ('user','assistant') ORDER BY rowid DESC LIMIT 8").all(conv.id).reverse().map(community.mask);
+    const lines=rows.map(row=>(row.role==='user'?'你':c.name.slice(0,40))+'：'+row.content.slice(0,350)+(row.content.length>350?'…':''));
+    return send(c.name.slice(0,60)+' · 最近对话\n'+(lines.join('\n\n')||'暂无消息'));
+   }
    if(cmd==='/me'){
     const a=operations.access(u.id);
     return send((a.subscribed?'会员':'普通用户')+' · '+(a.unlimited?'不限免费条数':'剩余免费消息 '+a.remaining)+'\n可在小程序查看对话与积分。');
@@ -69,7 +78,7 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
     }
     const rows=roles.slice(page*6,page*6+6).map(c=>[button(c.name.slice(0,45),'pick:'+c.id)]);
     const nav=[];if(page)nav.push(button('上一页','page:'+(page-1)));if(!query&&roles.length>page*6+6)nav.push(button('下一页','page:'+(page+1)));if(nav.length)rows.push(nav);
-    return send((rows.length?'选择角色后直接发消息。':'未找到角色，请换个关键词。')+'\n/search 名称  搜索角色\n/roles  更换角色\n/me  查看额度\n机器人只展示普通角色。',rows);
+    return send((rows.length?'选择角色后直接发消息。':'未找到角色，请换个关键词。')+'\n/search 名称  搜索角色\n/roles  更换角色\n/history  最近对话\n/me  查看额度\n机器人只展示普通角色。',rows);
    }
    if(!text||text.startsWith('/'))return send('请发送文字，或用 /roles 选择角色。');
    const c=standard(u.selected),conv=conversation(u,c);
@@ -77,7 +86,7 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
    const result=await reply(u,conv,text,'telegram-'+event.update_id);
    standard(c.id);if(!await account(p,false))return;
    const output=result.assistantMessage?.content;
-   if(!output)return send('暂时无法生成回复，请稍后重试。');
+   if(!output)return send(result.replyError?.includes('AI key')?'AI 服务授权失效，消息已保存，未扣免费额度。服务恢复后可在小程序重试。':'暂时无法生成回复，消息已保存，未扣免费额度。');
    const chars=Array.from(output);for(let i=0;i<chars.length;i+=2000)await send(chars.slice(i,i+2000).join(''));
   }catch(e){
    if(!e.status)throw e;
@@ -91,7 +100,7 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
    if(!configured){
     const info=await api('getWebhookInfo',{});if(info.url){console.error('Telegram webhook already in use; polling disabled');return}
     await api('setChatMenuButton',{menu_button:{type:'web_app',...app}});
-    await api('setMyCommands',{commands:[['start','开始使用'],['roles','角色广场'],['search','按名称搜索角色'],['me','我的额度'],['help','帮助']].map(([command,description])=>({command,description}))});
+    await api('setMyCommands',{commands:[['start','开始使用'],['roles','角色广场'],['search','按名称搜索角色'],['history','当前角色的最近对话'],['me','我的额度'],['help','帮助']].map(([command,description])=>({command,description}))});
     configured=true;
    }
    const offset=one('SELECT offset FROM telegram_cursor WHERE bot=?',bot)?.offset||0;

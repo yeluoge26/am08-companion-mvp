@@ -33,6 +33,9 @@ if 'location ^~ /api/calls/' not in s:
 if 'location ^~ /api/voice-calls/' not in s:
  pos=s.find('location /');assert pos>=0
  s=s[:pos]+location.replace('/api/calls/','/api/voice-calls/')+s[pos:]
+if 'location = /api/calls {' not in s:
+ pos=s.find('location /');assert pos>=0
+ s=s[:pos]+location.replace('^~ /api/calls/','= /api/calls').replace('client_max_body_size 3m;', '')+s[pos:]
 site.write_text(s)
 try:subprocess.run(['nginx','-t'],check=True)
 except:site.write_text(site_before);p.write_text(before);raise
