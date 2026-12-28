@@ -1,3 +1,5 @@
+import {telegram} from './telegram.mjs';
+import {EventEmitter} from 'node:events';
 import {createCharacterComments} from './character-comments.mjs';
 import {createGuestChat} from './guest-chat.mjs';
 import {createCharacterPreviews} from './character-previews.mjs';
@@ -132,6 +134,29 @@ const voiceCalls=createVoiceCalls({db,fail,id,now,audit,limit,operations,visible
 const digitalHuman=createCallPool({db,transaction,fail,id,now,audit,limit,operations,visibleCharacter,community,origin:ORIGIN,economy,text});
 const handleChat=createChatHandler({db,metrics,relationships,operations,transaction,audit,fail,now,id,text,json,limit,publicCharacter,visibleCharacter,pendingReplies,community,safety,management});
 
+function openConversation(user,character){const cid=id();const existing=one('SELECT * FROM conversations WHERE user_id=? AND character_id=?',user.id,character.id);if(existing)return {conversation:existing,created:false};transaction(()=>{run('INSERT INTO conversations VALUES(?,?,?,?,?,?)',cid,user.id,character.id,character.name,now(),now());const greeting=management.characterInfo(character).greeting;if(greeting){const blocked=safety.check(user,cid,greeting,'greeting:'+cid,'output');run('INSERT INTO messages VALUES(?,?,?,?,?)',id(),cid,'assistant',blocked?operations.config().outputFallback:greeting,now())}});return {created:true,conversation:one('SELECT * FROM conversations WHERE id=?',cid)}}
+const tg=telegram({db,token:process.env.TELEGRAM_BOT_TOKEN,origin:ORIGIN,fail,visibleCharacter,ageAccess,operations,metrics,community,
+ async create(person){
+  const uid=id(),digest=await passwordHash(randomBytes(32).toString('hex'));
+  transaction(()=>{
+   if(one('SELECT uid FROM telegram_users WHERE tid=?',String(person.id)))return;
+   run('INSERT INTO users VALUES(?,?,?,?,?,?)',uid,uid+'@telegram.invalid',String(person.first_name||'Telegram').slice(0,60),digest,'user',now());
+   run("INSERT INTO user_admin(user_id,adult_confirmed,source) VALUES(?,1,'telegram')",uid);
+   run('INSERT INTO telegram_users(tid,uid) VALUES(?,?)',String(person.id),uid);
+   audit(uid,'account.created',uid,{source:'telegram'});
+  });
+ },
+ conversation:(user,c)=>openConversation(user,c).conversation,
+ async reply(user,conv,content,key){
+  const response=new EventEmitter();let result;
+  response.writeHead=status=>{response.status=status};
+  response.end=body=>{result=JSON.parse(body);response.writableEnded=true};
+  await handleChat({headers:{'idempotency-key':key}},response,{content},conv,user);
+  if(response.status>=400)fail(response.status,'Chat unavailable');
+  return result;
+ }
+});
+if(process.env.TELEGRAM_BOT_TOKEN&&process.env.TELEGRAM_POLLING!=='false')void tg.poll();
 async function api(req,res,url){const route=url.pathname,method=req.method,session=getSession(req);const isWrite=!['GET','HEAD'].includes(method);
   let accessActor=session?.user_id||null;
   if(route.startsWith('/api/admin/')||route==='/api/auth/admin-login')res.once('finish',()=>{try{rbac.logAccess(accessActor,accessActor?rbac.identity(accessActor)?.role:null,method,route,res.statusCode)}catch{console.error('Staff access audit failed')}});
@@ -154,6 +179,13 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
   if(route==='/api/character-previews'&&method==='GET')return json(res,200,{previews:previews.published(session?{id:session.user_id}:null)});
   const commentMatch=route.match(/^\/api\/characters\/([^/]+)\/comments$/);if(commentMatch&&method==='GET')return json(res,200,comments.publicList(commentMatch[1],session?{id:session.user_id}:null,url.searchParams.get('page')||1));
   const previewMatch=route.match(/^\/api\/characters\/([^/]+)\/preview$/);if(previewMatch&&method==='GET')return json(res,200,{preview:previews.publicPreview(previewMatch[1],session?{id:session.user_id}:null)});
+  if(route==='/api/telegram/login'&&method==='POST'){
+   limit('tg-login:'+clientIP(req),60,60000);
+   const u=await tg.login(body);
+   if(session&&session.user_id!==u.id)fail(409,'当前已登录其他账号，请先退出再重新打开小程序');
+   const csrf=session?.csrf||newSession(res,u);metrics.touch(u.id);
+   return json(res,200,{user:safeUser(u),csrf});
+  }
   if(route==='/api/auth/register'&&method==='POST'){
     limit(`register:${clientIP(req)}`,6);const addr=email(body.email),name=text(body.name,60),pass=password(body.password);if(body.adult!==true)fail(400,'Confirm that you are at least 18');
     if(one('SELECT id FROM users WHERE email=?',addr))fail(409,'This email is already registered');const uid=id(),digest=await passwordHash(pass);
@@ -260,7 +292,7 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
   if(route==='/api/favorites'&&method==='GET')return json(res,200,{characters:all('SELECT characters.* FROM favorites JOIN characters ON characters.id=favorites.character_id WHERE favorites.user_id=? ORDER BY favorites.created DESC',user.id).filter(c=>ageAccess.visible(c.id,user.id)&&!community.blocked('character',c.id)&&(c.owner_id||management.published(c.id))).map(publicCharacter)});
   if(/^\/api\/favorites\/[^/]+$/.test(route)&&['PUT','DELETE'].includes(method)){const cid=route.split('/').pop();visibleCharacter(cid,user);if(method==='PUT')run('INSERT OR IGNORE INTO favorites VALUES(?,?,?)',user.id,cid,now());else run('DELETE FROM favorites WHERE user_id=? AND character_id=?',user.id,cid);return json(res,200,{ok:true})}
   if(route==='/api/conversations'&&method==='GET')return json(res,200,{conversations:all('SELECT conversations.*,characters.name AS character_name,characters.image FROM conversations JOIN characters ON characters.id=conversations.character_id WHERE user_id=? ORDER BY updated DESC',user.id).filter(c=>ageAccess.visible(c.character_id,user.id)).map(c=>community.blocked('character',c.character_id)?{...c,title:'Content unavailable',character_name:'Content unavailable',image:''}:c)});
-  if(route==='/api/conversations'&&method==='POST'){const character=visibleCharacter(text(body.characterId,100),user),cid=id();const existing=one('SELECT * FROM conversations WHERE user_id=? AND character_id=?',user.id,character.id);if(existing)return json(res,200,{conversation:existing});transaction(()=>{run('INSERT INTO conversations VALUES(?,?,?,?,?,?)',cid,user.id,character.id,character.name,now(),now());const greeting=management.characterInfo(character).greeting;if(greeting){const blocked=safety.check(user,cid,greeting,'greeting:'+cid,'output');run('INSERT INTO messages VALUES(?,?,?,?,?)',id(),cid,'assistant',blocked?operations.config().outputFallback:greeting,now())}});return json(res,201,{conversation:one('SELECT * FROM conversations WHERE id=?',cid)})}
+  if(route==='/api/conversations'&&method==='POST'){const result=openConversation(user,visibleCharacter(text(body.characterId,100),user));return json(res,result.created?201:200,{conversation:result.conversation})}
   const convMatch=route.match(/^\/api\/conversations\/([^/]+)(\/messages)?$/);
   if(convMatch){
     const conversation=one('SELECT * FROM conversations WHERE id=? AND user_id=?',convMatch[1],user.id);
@@ -329,6 +361,13 @@ const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 function mime(file){if(MIME[path.extname(file)])return MIME[path.extname(file)];const fd=fs.openSync(file,'r'),b=Buffer.alloc(16);fs.readSync(fd,b,0,16,0);fs.closeSync(fd);if(b.toString('ascii',0,4)==='RIFF')return 'image/webp';if(b[0]===0xff&&b[1]===0xd8)return 'image/jpeg';if(b[0]===137&&b.toString('ascii',1,4)==='PNG')return 'image/png';if(b.toString('ascii',4,8)==='ftyp')return 'video/mp4';return 'application/octet-stream'}
 function serve(req,res,url){
  if(!['GET','HEAD'].includes(req.method))fail(405,'Method not allowed');
+ if(['/telegram','/telegram/'].includes(url.pathname)){
+  const html=fs.readFileSync(path.join(ROOT,'public/index.html'),'utf8').replace('<head>','<head><script src="https://telegram.org/js/telegram-web-app.js?59"></script><script defer src="/telegram.js?v=1"></script>');
+  res.removeHeader('X-Frame-Options');
+  res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy').replace("script-src 'self'", "script-src 'self' https://telegram.org").replace("frame-ancestors 'none'","frame-ancestors https://web.telegram.org https://*.web.telegram.org"));
+  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
+  return res.end(req.method==='HEAD'?'':html);
+ }
  const viewer=getSession(req)?.user_id;
  const importMedia=url.pathname.match(/^\/admin-import-media\/([A-Za-z0-9_-]+)$/);
  if(importMedia){const auth=authenticate({...req,headers:{...req.headers,'x-admin-context':'1'}});rbac.authorize(auth.user.id,'GET','/api/admin/character-imports');const file=characterImports.media(importMedia[1]);res.writeHead(200,{'Content-Type':mime(file),'Cache-Control':'private, no-store','Vary':'Cookie'});if(req.method==='HEAD')return res.end();return fs.createReadStream(file).pipe(res)}

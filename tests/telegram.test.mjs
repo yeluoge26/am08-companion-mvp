@@ -1,0 +1,33 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {createHmac} from 'node:crypto';
+import {telegram,verifyLaunch} from '../telegram.mjs';
+const token='1234:test-only';
+function launch(ts=Math.floor(Date.now()/1000)){
+ const raw=new URLSearchParams({user:JSON.stringify({id:12,first_name:'小明'}),auth_date:String(ts)});
+ const secret=createHmac('sha256','WebAppData').update(token).digest();
+ raw.set('hash',createHmac('sha256',secret).update('auth_date='+ts+'\nuser='+raw.get('user')).digest('hex'));
+ return raw.toString();
+}
+test('only recent signed Telegram users can sign in',()=>{
+ const raw=launch();assert.equal(verifyLaunch(raw,token).id,12);
+ for(const bad of [raw+'&user=x',raw.replace('12','13'),launch(1),launch(9999999999),''])assert.equal(verifyLaunch(bad,token),null);
+ assert.equal(verifyLaunch(raw,'wrong'),null);
+});
+test('private bot and Mini App share a user, filter roles and enforce quota and suspension',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ db.exec("CREATE TABLE users(id TEXT PRIMARY KEY,name,email,role,created);CREATE TABLE user_admin(user_id,status);CREATE TABLE staff_roles(user_id);CREATE TABLE characters(id,name,owner_id);CREATE TABLE character_admin(character_id,status,rank);CREATE TABLE messages(id,content,conversation_id,role);INSERT INTO characters VALUES('a','A',NULL),('b','B',NULL),('c','C',NULL);INSERT INTO character_admin VALUES('c','draft',0)");
+ const sent=[],fail=(status)=>{throw Object.assign(Error(),{status})};let quota=true;
+ const api=telegram({db,token,origin:'https://example.org',fail,metrics:{touch(){}},create:person=>{db.exec("INSERT INTO users VALUES('u','U','u@example.org','user',0)");db.prepare("INSERT INTO telegram_users(tid,uid) VALUES(?,'u')").run(String(person.id))},visibleCharacter:id=>({id,name:id}),ageAccess:{rating:id=>({rating:id==='b'?'adult':'standard'})},conversation:()=>({id:'conv'}),reply:async(u,c,content,key)=>{assert.equal(key,'telegram-123');if(!quota)fail(402);return {assistantMessage:{content:'reply '+content}}},fetchImpl:async(url,options)=>{sent.push(JSON.parse(options.body));return Response.json({ok:true,result:true})}});
+ const m={from:{id:12},chat:{id:12,type:'private'},text:'/start'};
+ const click=data=>api.update({callback_query:{id:'1',data,from:m.from,message:m}});
+ await api.update({message:{...m,chat:{id:-1,type:'group'}}});assert.equal(sent.length,0);
+ await api.update({message:m});assert.match(sent.at(-1).text,/18/);
+ await click('adult');assert.deepEqual(sent.at(-1).reply_markup.inline_keyboard.flat().map(x=>x.text),['A','打开 AM08 小程序']);
+ assert.equal((await api.login({adult:true,initData:launch()})).id,'u');
+ await click('pick:b');assert.match(sent.at(-1).text,/不可用/);
+ await click('pick:a');await api.update({update_id:123,message:{...m,text:'你好'}});assert.equal(sent.at(-1).text,'reply 你好');
+ quota=false;await api.update({update_id:123,message:{...m,text:'你好'}});assert.match(sent.at(-1).text,/额度/);
+ db.exec("INSERT INTO user_admin VALUES('u','suspended')");await assert.rejects(api.login({adult:true,initData:launch()}),e=>e.status===403);
+});
