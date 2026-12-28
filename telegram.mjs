@@ -13,7 +13,7 @@ export function verifyLaunch(raw,token,time=Date.now()){
  try{const u=JSON.parse(fields.get('user'));return Number.isSafeInteger(u.id)&&u.id>0&&!u.is_bot?u:null}catch{return null}
 }
 
-export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess,operations,conversation,reply,metrics,community,fetchImpl=fetch}){
+export function telegram({db,token,origin,onReferral,create,fail,visibleCharacter,ageAccess,operations,conversation,reply,metrics,community,fetchImpl=fetch}){
  const one=(q,...a)=>db.prepare(q).get(...a),run=(q,...a)=>db.prepare(q).run(...a);
  db.exec('CREATE TABLE IF NOT EXISTS telegram_users(tid TEXT PRIMARY KEY,uid TEXT UNIQUE REFERENCES users(id) ON DELETE CASCADE,selected TEXT);CREATE TABLE IF NOT EXISTS telegram_cursor(bot TEXT PRIMARY KEY,offset INTEGER)');
  const lookup=tid=>one('SELECT u.id,u.name,u.email,u.role,u.created,t.selected FROM telegram_users t JOIN users u ON u.id=t.uid WHERE t.tid=?',String(tid));
@@ -27,6 +27,7 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
   if(!token)fail(503,choose('Telegram 机器人尚未配置','Chưa cấu hình bot Telegram','Telegramボット未設定','텔레그램 봇이 설정되지 않았습니다','Telegram bot is not configured'));
   const person=verifyLaunch(body.initData,token);
   if(!person)fail(401,choose('Telegram 登录已过期，请重新打开小程序','Phiên đã hết hạn. Hãy mở lại ứng dụng.','ログイン期限が切れました。ミニアプリを開き直してください。','로그인이 만료되었습니다. 미니 앱을 다시 여세요.','Telegram login expired. Reopen the Mini App.'));
+  onReferral?.(person.id,new URLSearchParams(body.initData).get('start_param'),'mini');
   if(body.existingOnly===true)return account(person,false);
   if(body.adult!==true)fail(400,choose('请先确认年龄','Hãy xác nhận tuổi trước.','先に年齢をご確認ください。','먼저 나이를 확인하세요.','Confirm your age first.'));
   return account(person,true);
@@ -45,6 +46,10 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
   if(cb)await api('answerCallbackQuery',{callback_query_id:cb.id}).catch(()=>{});
   const send=(text,rows=[])=>api('sendMessage',{chat_id:target,text,reply_markup:{inline_keyboard:[...rows,[app()]]}});
   try{
+   if(!cb&&typeof m.text==='string'){
+    const referral=m.text.trim().match(/^\/start(?:@\w+)?\s+(p_[a-f0-9]{32})$/)
+    if(referral)onReferral?.(p.id,referral[1],'telegram')
+   }
    const u=await account(p,cb?.data==='adult');
    if(!u)return send(choose('欢迎来到 AM08。仅限年满 18 岁的用户。确认后将创建 Telegram 专属账号，私聊文字会保存到 AM08 并交由 AI 处理。请勿发送敏感信息。','Chào mừng đến AM08. Chỉ dành cho người từ đủ 18 tuổi. Sau khi xác nhận, tài khoản Telegram riêng sẽ được tạo. Tin nhắn riêng được lưu tại AM08 và xử lý bởi AI. Đừng gửi thông tin nhạy cảm.','AM08へようこそ。18歳以上限定です。確認後にTelegram専用アカウントを作成します。個別の会話はAM08に保存されAIが処理します。機密情報を送信しないでください。','AM08에 오신 것을 환영합니다. 만 18세 이상만 이용할 수 있습니다. 확인하면 텔레그램 전용 계정이 생성되고 개인 대화는 AM08에 저장되어 AI가 처리합니다. 민감한 정보는 보내지 마세요.','Welcome to AM08. You must be at least 18. Confirming creates a Telegram-linked account. AM08 stores your private chat messages and sends them to AI for processing. Do not send sensitive information.'),[[button(choose('我已满 18 岁，同意进入','Tôi đủ 18 tuổi và đồng ý','18歳以上です。同意します','만 18세 이상이며 동의합니다','I am 18 or older and agree'),'adult')]]);
    metrics.touch(u.id);

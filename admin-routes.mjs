@@ -3,6 +3,7 @@ import path from "node:path";
 
 // Called only after the shared authentication, origin and CSRF checks.
 export function createAdminRoutes({
+  partners,
   rbac,
   comments,
   previews,
@@ -44,6 +45,7 @@ export function createAdminRoutes({
     const staff = rbac.authorize(user.id, method, route);
     user.staffRole = staff.role;
     user.permissions = staff.permissions;
+    if (route === "/api/admin/partners") return json(res, 200, await partners.admin(user, method, url, body));
     if (route === "/api/admin/comments" && method === "GET")
       return json(res, 200, comments.queue(url.searchParams));
     const commentReview = route.match(/^\/api\/admin\/comments\/([^/]+)(\/history)?$/);

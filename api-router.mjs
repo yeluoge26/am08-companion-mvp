@@ -1,4 +1,5 @@
 export function createApiRouter({
+  partners,
   getSession,
   rbac,
   metrics,
@@ -112,7 +113,8 @@ export function createApiRouter({
       });
       return json(res, 200, { received: true, duplicate });
     }
-    if (isWrite) verifyMutation(req, session);
+    const portal = route.startsWith("/api/partner/");
+    if (isWrite) verifyMutation(req, portal ? null : session);
     let body = {};
     if (isWrite) {
       if (!(req.headers["content-type"] || "").startsWith("application/json")) fail(415, "JSON required");
@@ -134,6 +136,7 @@ export function createApiRouter({
       }
       if (!body || Array.isArray(body) || typeof body !== "object") fail(400, "JSON object required");
     }
+    if (portal) return partners.portal(req, res, route, body);
     if (route === "/api/performance" && method === "POST") {
       limit("rum:" + hash(clientIP(req)), 600, 60000);
       return json(res, 200, performanceStats.record(req, body));

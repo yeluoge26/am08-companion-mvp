@@ -1,6 +1,6 @@
 import { roleTranslation, fieldName } from './locale.mjs';
 import {orientations} from './creative-workspace.mjs';
-export function createManagement({db,transaction,audit,fail,now,id,text,json,operations,catalog,seeds,availableBalance}){
+export function createManagement({partners,db,transaction,audit,fail,now,id,text,json,operations,catalog,seeds,availableBalance}){
  const one=(q,...a)=>db.prepare(q).get(...a),all=(q,...a)=>db.prepare(q).all(...a),run=(q,...a)=>db.prepare(q).run(...a);
  db.exec(`CREATE TABLE IF NOT EXISTS user_admin(user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,status TEXT NOT NULL DEFAULT 'active',note TEXT NOT NULL DEFAULT '',adult_confirmed INTEGER NOT NULL DEFAULT 0,source TEXT NOT NULL DEFAULT 'unknown',version INTEGER NOT NULL DEFAULT 1);
  CREATE TABLE IF NOT EXISTS character_admin(character_id TEXT PRIMARY KEY REFERENCES characters(id) ON DELETE CASCADE,status TEXT NOT NULL DEFAULT 'published',rank INTEGER NOT NULL DEFAULT 0,tags TEXT NOT NULL DEFAULT '',seo_title TEXT NOT NULL DEFAULT '',seo_description TEXT NOT NULL DEFAULT '',version INTEGER NOT NULL DEFAULT 1);
@@ -28,7 +28,7 @@ export function createManagement({db,transaction,audit,fail,now,id,text,json,ope
  function grant(order,eventKey){
   if(order.status==='paid')return false;if(order.status!=='pending')fail(409,'Order is not pending');const p=snapshot(order.id),at=now();
   if(p.kind==='subscription'){const existing=one('SELECT * FROM subscriptions WHERE user_id=?',order.user_id);const start=Math.max(Date.now(),Date.parse(existing?.expires||'')||0);run('INSERT INTO subscriptions VALUES(?,?,?,?) ON CONFLICT(user_id) DO UPDATE SET plan=excluded.plan,status=excluded.status,expires=excluded.expires',order.user_id,order.plan,'active',endDate(start,p))}
-  run("UPDATE orders SET status='paid' WHERE id=?",order.id);run('UPDATE order_terms SET paid_at=? WHERE order_id=?',at,order.id);
+  partners?.earn(order);run("UPDATE orders SET status='paid' WHERE id=?",order.id);run('UPDATE order_terms SET paid_at=? WHERE order_id=?',at,order.id);
   run('INSERT INTO ledger VALUES(?,?,?,?,?,?)',id(),order.user_id,p.tokens,p.kind==='tokens'?'Token purchase':'Subscription allocation',`order:${order.id}`,at);audit(null,'order.paid',order.id,{eventKey,planVersion:p.version});return true;
  }
  function rebuildMembership(uid){
@@ -103,7 +103,7 @@ export function createManagement({db,transaction,audit,fail,now,id,text,json,ope
      if(current.status!=='paid')fail(409,'Only paid orders can be refunded');if(body.confirmExternal!==true)fail(400,'Confirm the refund was completed externally');if(one('SELECT order_id FROM refunds WHERE reference=?',reference))fail(409,'Refund reference already used');
      const balance=availableBalance?availableBalance(current.user_id):one('SELECT COALESCE(SUM(delta),0) n FROM ledger WHERE user_id=?',current.user_id).n;
      if(balance<current.terms.tokens)fail(409,'Insufficient tokens to reverse this order. Resolve the balance first.');
-     run('INSERT INTO refunds VALUES(?,?,?,?,?)',oid,reference,why,user.id,now());run("UPDATE orders SET status='refunded' WHERE id=?",oid);run('INSERT INTO ledger VALUES(?,?,?,?,?,?)',id(),current.user_id,-current.terms.tokens,'Refund reversal',`refund:${oid}`,now());if(current.terms.kind==='subscription')rebuildMembership(current.user_id);
+     partners?.reverse(oid);run('INSERT INTO refunds VALUES(?,?,?,?,?)',oid,reference,why,user.id,now());run("UPDATE orders SET status='refunded' WHERE id=?",oid);run('INSERT INTO ledger VALUES(?,?,?,?,?,?)',id(),current.user_id,-current.terms.tokens,'Refund reversal',`refund:${oid}`,now());if(current.terms.kind==='subscription')rebuildMembership(current.user_id);
     }
     if(om[2]==='dispute'){if(!['open','closed'].includes(body.dispute))fail(400,'Invalid dispute status');const reference=text(body.reference,200);run('INSERT OR IGNORE INTO order_admin(order_id) VALUES(?)',oid);run('UPDATE order_admin SET dispute=?,reference=?,version=version+1 WHERE order_id=?',body.dispute,reference,oid);if(body.dispute==='open'&&one('SELECT role FROM users WHERE id=?',current.user_id).role!=='admin'){run('INSERT OR IGNORE INTO user_admin(user_id) VALUES(?)',current.user_id);run("UPDATE user_admin SET status='suspended',version=version+1 WHERE user_id=?",current.user_id);run('DELETE FROM sessions WHERE user_id=?',current.user_id)}}
     audit(user.id,'order.'+om[2],oid,{reason:why,reference:body.reference||null});

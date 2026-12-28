@@ -75,8 +75,18 @@
     return `<section class="auth panel"><h1>Administrator sign in</h1><p class="muted">Use your operator account to manage the platform.</p><form id="admin-login" class="stack"><label class="form-field">Email<input name="email" type="email" autocomplete="username" required></label><label class="form-field">Password<input name="password" type="password" autocomplete="current-password" required maxlength="128"></label><p class="form-error" role="alert"></p><button class="btn" type="submit">Log in</button></form></section>`;
   }
   function shell(content) {
+    const scroll = document.querySelector("#ops-menu")?.scrollTop || 0;
     $("#app").innerHTML =
       `<header class="admin-header"><a class="brand" href="/admin/">AM08 <span>Administration</span></a><div class="row"><select id="language-select" aria-label="Language / 语言" translate="no"><option value="zh-CN">简体中文</option><option value="en">English</option><option value="vi">Tiếng Việt</option><option value="ja">日本語</option><option value="ko">한국어</option></select>${me ? `<span translate="no">${esc(me.name)}</span><span>${roleLabels[me.staff?.role] || ""}</span><button class="btn secondary small" data-action="security">Change password</button><button class="btn secondary small" data-action="logout">Log out</button>` : ""}</div></header><main class="admin-main">${content}</main>`;
+    const menu = document.querySelector("#ops-menu");
+    if (menu && innerWidth > 900) {
+      menu.scrollTop = scroll;
+      const link = menu.querySelector("a.active");
+      if (link) {
+        const y = link.getBoundingClientRect().top - menu.getBoundingClientRect().top;
+        if (y < 48 || y > menu.clientHeight - 44) menu.scrollTop += y - menu.clientHeight / 2;
+      }
+    }
     wire();
     window.CandyI18n.apply();
   }
@@ -375,6 +385,7 @@
   window.addEventListener("hashchange", render);
   (async () => {
     try {
+      await window.CandyI18n.ready;
       await refresh();
       await render();
     } catch (err) {

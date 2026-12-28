@@ -32,16 +32,16 @@ export function webBundles(dir){
   studio:['creative-ui.js']
  };
  const admin=['admin-ui.js','call-pool-ui.js','character-imports-ui.js','asset-library-ui.js','character-previews-ui.js'];
- const lazy=new Set([...admin,...Object.values(groups).flat()]);
+ const lazy=new Set(['dictionary-zh.js','dictionary-en.js',...admin,...Object.values(groups).flat()]);
  const scripts={},sources={};
  for(const [key,names] of Object.entries(groups)){
   sources[key]=names.map(read).join('\n;\n');
   scripts[key]=js(sources[key]);
  }
  const app=['app','member-layout','member-router','member-forms','member-actions','member-offline','member-square','member-account','member-chat'].map(f=>read(f+'.js')).join('\n');
- const common=[read('app.js'),read('member-layout.js'),read('member-square.js'),read('site-entry.js'),read('password-ui.js'),read('h5.js'),read('telegram.js'),sources.studio.split('async function page')[0]].join('\n');
+ const common=[read('app.js'),read('member-layout.js'),read('member-router.js'),read('member-square.js'),read('site-entry.js'),read('password-ui.js'),read('h5.js'),read('telegram.js'),sources.studio.split('async function page')[0]].join('\n');
  sources.chat+=read('member-chat.js')+read('relationship-ui.js');
- const adminSource=[...admin,...['people','controls','catalog','actions','forms'].map(n=>'admin-'+n+'.js')].map(read).join('\n');
+ const adminSource=[...admin,...['people','controls','catalog','actions','forms','safety-actions','moderation-actions','commerce-actions'].map(n=>'admin-'+n+'.js')].map(read).join('\n');
  const [base,system]=readFileSync(join(dir,'locales.js'),'utf8').split('window.AM08System=');
  const dictionaries=JSON.parse(base.slice(base.indexOf('=')+1).trim().replace(/;$/,''));
  const urls={},packs={},adminUrls={};
@@ -70,15 +70,11 @@ export function webBundles(dir){
  const config=files=>'window.AM08Locales={};window.AM08LanguageFiles='+JSON.stringify(files)+';window.AM08System='+system;
  // Only load the legacy Chinese and English dictionaries when selected.
  const runtime=read('i18n.js');
- const dictionary=(start,stop)=>runtime.slice(runtime.indexOf(start),runtime.indexOf(stop));
- const chinese=dictionary('const zh =','const available=');
- const english=dictionary('const creativeEnglish=','const system=');
- if(!chinese||!english)throw Error('Missing language dictionary boundaries');
- urls['zh-CN']=js('(()=>{'+chinese+'Object.assign(window.am08Zh,zh)})();');
- urls.en=js(files.get(urls.en).body.toString()+'\n;(()=>{'+english+'Object.assign(window.am08En,creativeEnglish)})();');
- const compact=runtime.replace(chinese,'const zh=window.am08Zh;\n')
-  .replace(english,'const creativeEnglish=window.am08En;\n')
-  .replace('!url||window.AM08Locales?.[lang]',"!url||window.AM08Locales?.[lang]||(lang==='zh-CN'&&Object.keys(zh).length)");
+ const chinese=read('dictionary-zh.js'),english=read('dictionary-en.js');
+ urls['zh-CN']=adminUrls['zh-CN']=js(chinese);
+ urls.en=js(files.get(urls.en).body.toString()+'\n;'+english);
+ adminUrls.en=js(files.get(adminUrls.en).body.toString()+'\n;'+english);
+ const compact=runtime.replace('!url||window.AM08Locales?.[lang]',"!url||window.AM08Locales?.[lang]||(lang==='zh-CN'&&Object.keys(zh).length)");
  const localized='if(!window.routeAssets){'+loader+'}\nwindow.am08Zh={};window.am08En={};'+config(urls);
  const adminConfig=js(config(adminUrls));
  bundle(/<link rel="stylesheet" href="\/([\w-]+\.css)(?:\?[^"]*)?">/g,'css','text/css',url=>'<link rel="stylesheet" href="'+url+'">');
@@ -121,5 +117,5 @@ export function webBundles(dir){
   res.end(req.method==='HEAD'?'':body);
   return true;
  }
- return {html,send,entry,firstVisit,earlyHash,adminConfig,adminI18n:js(read('i18n.js'))};
+ return {html,send,entry,firstVisit,earlyHash,adminConfig,adminI18n:js(compact)};
 }

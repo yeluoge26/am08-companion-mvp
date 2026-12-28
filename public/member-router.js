@@ -206,7 +206,7 @@ window["member-router"] = function (ctx) {
           content = `<h1>Help center</h1>${ctx.faq()}<div class="panel section"><h2>Account support</h2><a class="btn" href="#feedback">意见反馈与客服 / Feedback &amp; support</a><p class="muted">Contact the operator of this installation for account recovery, data export or deletion requests. Original-site customer support is not connected to this installation.</p></div>`;
           break;
         case "affiliate":
-          content = `<h1>AM08 <span class="pink">Affiliate</span></h1><div class="panel"><h2>Partner program</h2><p class="muted">No external affiliate program is connected. This MVP does not run an affiliate program or pay commissions.</p><a class="btn secondary" href="#home">Explore the platform</a></div>`;
+          content = `<h1>AM08 <span class="pink">Affiliate</span></h1><div class="panel"><h2>Partner program</h2><p class="muted"><a href="/partner/">AM08 Partner Portal</a></p><a class="btn secondary" href="#home">Explore the platform</a></div>`;
           break;
         case "generate":
         case "snippets":

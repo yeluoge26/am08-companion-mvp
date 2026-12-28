@@ -59,6 +59,7 @@ window.createAdminUI = ({
     support: "Support",
   };
   const sections = {
+    partners: "partners.read",
     preparation: "imports.read",
     comments: "comments.read",
     previews: "previews.read",
@@ -143,7 +144,7 @@ window.createAdminUI = ({
       ["refunded", "refunded"],
     ],
   };
-  const nav=()=>window.adminNav(current,sections,can);
+  const nav = () => window.adminNav(current, sections, can);
   const filter = () =>
     `<form id="manage-filter" class="toolbar">${field("Search", "q", filters[current].q, "search", 'maxlength="200"')}${select("Status", "status", statusOptions[current], filters[current].status)}${
       current === "characters"
@@ -401,11 +402,12 @@ window.createAdminUI = ({
   const { catalogPage } = window["admin-catalog"](ctx);
   const { click } = window["admin-actions"](ctx);
   const { syncSafetyFields } = window["admin-forms"](ctx);
+  const partnerUI = window.partnerAdmin({ api, can, esc, money, render, toast, modal });
   async function page(section) {
     current = Object.hasOwn(sections, section) ? section : "overview";
-    if (!can(sections[current]))
-      return `${nav()}<p role="alert">Staff permission required</p>`;
+    if (!can(sections[current])) return `${nav()}<p role="alert">Staff permission required</p>`;
     let body = "";
+    if (current === "partners") body = await partnerUI.page();
     if (current === "assets") body = await assetLibraryUI.page();
     if (current === "calls") body = await callPoolUI.page();
     if (current === "imports") body = await importsUI.page();

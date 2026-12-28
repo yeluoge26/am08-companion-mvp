@@ -1,4 +1,5 @@
 export function createAuthRoutes({
+  partners,
   limit,
   clientIP,
   tg,
@@ -46,13 +47,16 @@ export function createAuthRoutes({
       if (one("SELECT id FROM users WHERE email=?", addr)) fail(409, "This email is already registered");
       const uid = id(),
         digest = await passwordHash(pass);
-      try {
-        run("INSERT INTO users VALUES(?,?,?,?,?,?)", uid, addr, name, digest, "user", now());
-      } catch (e) {
-        if (String(e).includes("UNIQUE")) fail(409, "This email is already registered");
-        throw e;
-      }
-      run("INSERT OR IGNORE INTO user_admin(user_id,adult_confirmed,source) VALUES(?,1,?)", uid, "direct");
+      transaction(() => {
+        try {
+          run("INSERT INTO users VALUES(?,?,?,?,?,?)", uid, addr, name, digest, "user", now());
+        } catch (e) {
+          if (String(e).includes("UNIQUE")) fail(409, "This email is already registered");
+          throw e;
+        }
+        run("INSERT OR IGNORE INTO user_admin(user_id,adult_confirmed,source) VALUES(?,1,?)", uid, "direct");
+        partners.bindWeb(uid, req);
+      });
       const user = one("SELECT * FROM users WHERE id=?", uid);
       const csrf = newSession(res, user);
       audit(uid, "account.created", uid);

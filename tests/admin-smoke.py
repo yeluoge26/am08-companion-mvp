@@ -36,7 +36,7 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         page.wait_for_selector('.admin-tabs')
         links=page.locator('.admin-tabs a').evaluate_all('xs=>xs.map(a=>a.hash)')
         assert '#admin/metrics' in links
-        assert len(links)>=25
+        assert '#admin/partners' in links and len(links)>=26
         for link in links:
             page.evaluate('hash=>location.hash=hash',link)
             try:
@@ -50,6 +50,12 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
                     assert 'ICN' not in page.inner_text('#rum-results table')
                     page.set_viewport_size({'width':390,'height':844})
                     assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                    page.click('#ops-toggle')
+                    page.fill('#ops-menu input','zzzzzz-not-an-item')
+                    assert page.locator('#ops-menu a:visible').count()==0
+                    page.fill('#ops-menu input','')
+                    assert page.locator('#ops-menu a:visible').count()==len(links)
+                    page.click('#ops-toggle')
                     page.set_viewport_size({'width':1280,'height':800})
                 print('OK',link)
             except Exception as e:

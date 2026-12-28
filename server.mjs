@@ -1,3 +1,4 @@
+import { createPartners } from "./partners.mjs";
 import { createSessions } from "./sessions.mjs";
 import { createCredentials } from "./credentials.mjs";
 import { createDatabaseSchema } from "./database-schema.mjs";
@@ -210,7 +211,31 @@ if (process.env.ADMIN_EMAIL && process.env.ADMIN_PASSWORD) {
     );
   }
 }
+const partners = createPartners({
+  db,
+  run,
+  one,
+  all,
+  transaction,
+  id,
+  now,
+  hash,
+  fail,
+  email,
+  password,
+  passwordHash,
+  passwordValid,
+  production,
+  limit,
+  text,
+  audit,
+  ORIGIN,
+  clientIP,
+  json,
+  verifyMutation,
+});
 const management = createManagement({
+  partners,
   db,
   transaction,
   audit,
@@ -467,6 +492,7 @@ function openConversation(user, character) {
   return { created: true, conversation: one("SELECT * FROM conversations WHERE id=?", cid) };
 }
 const tg = telegram({
+  onReferral: partners.telegramTouch,
   db,
   token: process.env.TELEGRAM_BOT_TOKEN,
   origin: ORIGIN,
@@ -492,6 +518,7 @@ const tg = telegram({
       );
       run("INSERT INTO user_admin(user_id,adult_confirmed,source) VALUES(?,1,'telegram')", uid);
       run("INSERT INTO telegram_users(tid,uid) VALUES(?,?)", String(person.id), uid);
+      partners.bindTelegram(uid, person.id);
       audit(uid, "account.created", uid, { source: "telegram" });
     });
   },
@@ -530,6 +557,7 @@ const performanceStats = createPerformance({ db, now, transaction, fail });
 performanceStats.prune();
 setInterval(() => performanceStats.prune(), 3600000).unref();
 const adminRoutes = createAdminRoutes({
+  partners,
   rbac,
   comments,
   previews,
@@ -565,6 +593,7 @@ const adminRoutes = createAdminRoutes({
   performanceStats,
 });
 const authRoutes = createAuthRoutes({
+  partners,
   limit,
   clientIP,
   tg,
@@ -685,6 +714,7 @@ const orderRoutes = createOrderRoutes({
 });
 
 const { api } = createApiRouter({
+  partners,
   getSession,
   rbac,
   metrics,
@@ -767,6 +797,10 @@ const server = http.createServer(async (req, res) => {
   if (production) res.setHeader("Strict-Transport-Security", "max-age=31536000");
   try {
     const url = new URL(req.url, ORIGIN);
+    if (req.method === "GET" && /^\/r\/[a-f0-9]{32}$/.test(url.pathname))
+      return partners.redirect(req, res, url.pathname.slice(3));
+    if (["/partner", "/partner/", "/affiliate-program"].includes(url.pathname))
+      url.pathname = "/partner.html";
     await withLocale(
       ["/", "/index.html"].includes(url.pathname) ? documentLocale(req) : requestLocale(req),
       () => (url.pathname.startsWith("/api/") ? api(req, res, url) : serve(req, res, url)),
@@ -785,6 +819,7 @@ server.listen(PORT, HOST, () =>
   console.log(`Companion MVP ready: http://${HOST}:${PORT} | AI configured: ${modelConfig().enabled}`),
 );
 const cleanup = setInterval(() => {
+  partners.cleanup();
   run("DELETE FROM sessions WHERE expires<?", Date.now());
   run("DELETE FROM login_limits WHERE reset<?", Date.now());
   run("DELETE FROM password_resets WHERE expires<?", Date.now());
