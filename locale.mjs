@@ -29,6 +29,12 @@ export function translated(source){
  const result=pack[createHash('sha256').update(source).digest('hex')];
  return typeof result==='string'&&result.trim()?result:source;
 }
+function keyedTranslation(key, fallback){
+ const result=translated(key);
+ return result===key?fallback:result;
+}
+export const displayName=(id,name)=>keyedTranslation('name:'+id+':'+name,name);
+export const displayTags=tags=>keyedTranslation('tags:'+tags,tags);
 export function fieldName(key){
  const labels=choose(null,['Bối cảnh','Tính cách','Cách nói','Giới hạn'],['背景','性格','話し方','境界線'],['배경','성격','말투','경계']);
  return labels?.[['background','personality','speech','boundaries'].indexOf(key)]||key;

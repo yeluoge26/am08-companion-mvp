@@ -1,4 +1,4 @@
-import { withLocale, choose } from './locale.mjs';
+import { displayName, withLocale, choose } from './locale.mjs';
 import {createHmac,timingSafeEqual} from 'node:crypto';
 
 export function verifyLaunch(raw,token,time=Date.now()){
@@ -56,8 +56,8 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
     const conv=one('SELECT id FROM conversations WHERE user_id=? AND character_id=?',u.id,c.id);
     if(!conv)return send(choose('暂无记录，请先选择角色开始聊天。','Chưa có hội thoại. Hãy chọn nhân vật.','履歴がありません。キャラクターを選んでください。','대화 기록이 없습니다. 캐릭터를 선택하세요.'));
     const rows=db.prepare("SELECT * FROM messages WHERE conversation_id=? AND role IN ('user','assistant') ORDER BY rowid DESC LIMIT 8").all(conv.id).reverse().map(community.mask);
-    const lines=rows.map(row=>(row.role==='user'?choose('你','Bạn','あなた','나'):c.name.slice(0,40))+'：'+row.content.slice(0,350)+(row.content.length>350?'…':''));
-    return send(c.name.slice(0,60)+choose(' · 最近对话\n',' · Gần đây\n',' · 最近の会話\n',' · 최근 대화\n')+(lines.join('\n\n')||choose('暂无消息','Chưa có tin nhắn','メッセージなし','메시지 없음')));
+    const lines=rows.map(row=>(row.role==='user'?choose('你','Bạn','あなた','나'):displayName(c.id,c.name).slice(0,40))+'：'+row.content.slice(0,350)+(row.content.length>350?'…':''));
+    return send(displayName(c.id,c.name).slice(0,60)+choose(' · 最近对话\n',' · Gần đây\n',' · 最近の会話\n',' · 최근 대화\n')+(lines.join('\n\n')||choose('暂无消息','Chưa có tin nhắn','メッセージなし','메시지 없음')));
    }
    if(cmd==='/me'){
     const a=operations.access(u.id);
@@ -67,18 +67,18 @@ export function telegram({db,token,origin,create,fail,visibleCharacter,ageAccess
     const c=standard(cmd.slice(5));const conv=conversation(u,c);
     run('UPDATE telegram_users SET selected=? WHERE uid=?',c.id,u.id);
     const greeting=one("SELECT id,content FROM messages WHERE conversation_id=? AND role='assistant' ORDER BY rowid LIMIT 1",conv.id);
-    return send(choose('已选择 ','Đã chọn ','選択済み ','선택 완료 ')+c.name+choose('。直接发送文字开始聊天。','. Gửi tin nhắn để bắt đầu.','。メッセージを送って会話を始めましょう。','. 메시지를 보내 대화를 시작하세요.')+(greeting&&!community.blocked("message",greeting.id)&&!one('SELECT 1 FROM messages WHERE conversation_id=? AND role=?',conv.id,'user')?'\n\n'+greeting.content.slice(0,1800):''),[[button(choose('更换角色','Đổi nhân vật','キャラクター変更','캐릭터 변경'),'page:0')]]);
+    return send(choose('已选择 ','Đã chọn ','選択済み ','선택 완료 ')+displayName(c.id,c.name)+choose('。直接发送文字开始聊天。','. Gửi tin nhắn để bắt đầu.','。メッセージを送って会話を始めましょう。','. 메시지를 보내 대화를 시작하세요.')+(greeting&&!community.blocked("message",greeting.id)&&!one('SELECT 1 FROM messages WHERE conversation_id=? AND role=?',conv.id,'user')?'\n\n'+greeting.content.slice(0,1800):''),[[button(choose('更换角色','Đổi nhân vật','キャラクター変更','캐릭터 변경'),'page:0')]]);
    }
    if(cb||['/start','/help','/roles','/search'].includes(cmd)||!u.selected){
     const query=cmd==='/search'?text.split(/\s+/).slice(1).join(' ').toLowerCase():'';
     const page=cb&&/^page:\d+$/.test(cmd)?Number(cmd.slice(5)):0;
     const roles=[];
     for(const c of db.prepare("SELECT c.id,c.name FROM characters c LEFT JOIN character_admin a ON a.character_id=c.id WHERE c.owner_id IS NULL AND COALESCE(a.status,'published')='published' ORDER BY COALESCE(a.rank,0) DESC,c.id").iterate()){
-     if(!c.name.toLowerCase().includes(query)||Buffer.byteLength(c.id)>59)continue;
+     if(!(c.name+' '+displayName(c.id,c.name)).toLowerCase().includes(query)||Buffer.byteLength(c.id)>59)continue;
      try{standard(c.id)}catch{continue}
      roles.push(c);if(roles.length>page*6+6)break;
     }
-    const rows=roles.slice(page*6,page*6+6).map(c=>[button(c.name.slice(0,45),'pick:'+c.id)]);
+    const rows=roles.slice(page*6,page*6+6).map(c=>[button(displayName(c.id,c.name).slice(0,45),'pick:'+c.id)]);
     const nav=[];if(page)nav.push(button(choose('上一页','Trước','前へ','이전'),'page:'+(page-1)));if(!query&&roles.length>page*6+6)nav.push(button(choose('下一页','Tiếp','次へ','다음'),'page:'+(page+1)));if(nav.length)rows.push(nav);
     return send((rows.length?choose('选择角色后直接发消息。','Chọn nhân vật rồi gửi tin nhắn.','キャラクターを選びメッセージを送ってください。','캐릭터를 선택하고 메시지를 보내세요.'):choose('未找到角色，请换个关键词。','Không tìm thấy. Thử từ khác.','見つかりません。別の語で検索してください。','검색 결과가 없습니다. 다른 단어로 검색하세요.'))+choose('\n/search 名称  搜索角色\n/roles  更换角色\n/history  最近对话\n/me  查看额度\n机器人只展示普通角色。','\n/search tên  Tìm nhân vật\n/roles  Đổi nhân vật\n/history  Gần đây\n/me  Hạn mức\nBot chỉ hiển thị nhân vật thông thường.','\n/search 名前  検索\n/roles  切替\n/history  最近の会話\n/me  残り回数\n一般向けキャラクターのみ表示します。','\n/search 이름  검색\n/roles  캐릭터 변경\n/history  최근 대화\n/me  남은 횟수\n일반 캐릭터만 표시됩니다.'),rows);
    }
