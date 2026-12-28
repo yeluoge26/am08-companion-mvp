@@ -35,8 +35,8 @@ try:
     run('tar -xzf /tmp/candy-code-update.tar.gz -C '+shlex.quote(release)+' && mkdir -p '+shlex.quote(release+'/public/assets/demo')+' && cp -a '+shlex.quote(release+'/deployment-demo/.')+' '+shlex.quote(release+'/public/assets/demo/')+' && cd '+shlex.quote(release)+' && /usr/local/bin/node --check server.mjs && /usr/local/bin/node --check management.mjs && /usr/local/bin/node --check public/admin-ui.js')
     try:
         run('ln -sfn '+shlex.quote(release)+' /opt/candy-mvp/current && systemctl restart candy-mvp')
-        time.sleep(2)
-        print(run('systemctl is-active candy-mvp && curl -fsS http://127.0.0.1:4180/api/health'))
+        time.sleep(1)
+        print(run('systemctl is-active candy-mvp && curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 5 http://127.0.0.1:4180/api/health'))
     except Exception:
         run('ln -sfn '+shlex.quote(old)+' /opt/candy-mvp/current && systemctl restart candy-mvp')
         raise
