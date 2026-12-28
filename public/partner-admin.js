@@ -10,6 +10,7 @@ window.partnerAdmin = ({ api, can, render, toast, modal }) => {
     rejected: "拒绝",
     settled: "登记线下结算",
     view: "查看",
+    reviewFlag: "复核",
   };
   const button = (action, id = "") =>
     `<button type="button" class="btn secondary small" data-partner="${action}" data-key="${esc(id)}">${labels[action]}</button>`;
@@ -18,17 +19,28 @@ window.partnerAdmin = ({ api, can, render, toast, modal }) => {
     agents = d.partners;
     return `<div class="stack"><section class="panel stack"><h2>代理管理</h2><div class="row"><a href="/partner/" class="btn secondary" target="_blank" rel="noopener">代理登录</a>${can("*") ? button("create") : ""}<input id="agent-filter" type="search" placeholder="搜索名称、邮箱或推广码"></div>
  <div id="agents">${table(
-   ["名称", "邮箱", "推广码", "比例", "注册", "状态", "操作"],
+   ["名称", "邮箱", "推广码", "上级", "比例", "注册", "状态", "操作"],
    agents.map((a) => [
      esc(a.name),
      esc(a.email),
      '<code title="' + a.code + '">' + a.code.slice(0, 8) + "…</code>",
+     esc(agents.find((x) => x.code === a.parent)?.name || "—"),
      a.bps / 100 + "%",
      a.signups,
      a.active ? "正常" : "已停用",
      button("view", a.code) + (can("*") ? button("update", a.code) + button("reset", a.code) : ""),
    ]),
  )}</div></section>
+ <section class="panel stack"><h2>风控复核</h2><p class="muted">代理邮箱自邀和同浏览器重复注册不计推广。单代理一小时内达到 10 次有效注册，暂停结算直至复核。复核前可先停用异常代理。</p>
+ ${table(
+   ["时间 UTC", "代理", "原因", "处理"],
+   d.flags.map((f) => [
+     f.created.slice(0, 16),
+     esc(f.name) + " · " + f.code.slice(0, 8),
+     { self: "代理邮箱自邀", repeat: "重复注册", burst: "注册量异常" }[f.reason],
+     f.reviewed ? esc(f.note) : can("*") ? button("reviewFlag", f.id) : "待复核",
+   ]),
+ )}</section>
  <section class="panel stack"><h2>结算审核</h2><p class="muted">待办优先，最多显示 500 条。仅登记外部凭证，系统不会转账。</p>${table(
    ["申请时间 UTC", "代理", "金额", "状态", "说明", "操作"],
    d.requests.map((r) => [
@@ -56,7 +68,22 @@ window.partnerAdmin = ({ api, can, render, toast, modal }) => {
     const { partner: action, key } = b.dataset,
       p = agents.find((x) => x.code === key);
     try {
-      if (action === "view") return modal(p.name, detail(await api(path + "?code=" + key)));
+      if (action === "view") {
+        async function show() {
+          const d = await api(path + "?code=" + key);
+          modal(p.name, detail(d));
+          mountPartnerGrowth(document.querySelector("#modal .growth"), d, {
+            campaign: can("*")
+              ? async (body) => {
+                  await api(path, { method: "POST", body: { action: "campaign", code: key, ...body } });
+                  await show();
+                }
+              : null,
+            statement: (month) => api(path + "?code=" + key + "&month=" + encodeURIComponent(month)),
+          });
+        }
+        return await show();
+      }
       const field = (label, name, type = "text", attrs = "") =>
         `<label class="form-field">${label}<input required name="${name}" type="${type}" ${attrs}></label>`;
       let fields = "";
@@ -75,6 +102,22 @@ window.partnerAdmin = ({ api, can, render, toast, modal }) => {
           "number",
           'min="0" max="100" step=".01" value="' + (p ? p.bps / 100 : "") + '"',
         );
+      if (["create", "update"].includes(action))
+        fields += `<label class="form-field">上级代理（最多三级，按比例差额分佣）<select name="parent"><option value="">无上级</option>${agents
+          .filter((x) => x.code !== key)
+          .map(
+            (x) =>
+              '<option value="' +
+              x.code +
+              '" ' +
+              (x.code === p?.parent ? "selected" : "") +
+              ">" +
+              esc(x.name) +
+              " · " +
+              x.bps / 100 +
+              "%</option>",
+          )
+          .join("")}</select></label>`;
       if (action === "update")
         fields +=
           '<label><input type="checkbox" name="active" ' + (p.active ? "checked" : "") + ">启用代理</label>";
@@ -101,7 +144,7 @@ window.partnerAdmin = ({ api, can, render, toast, modal }) => {
         if (action === "update") body.active = f.elements.active.checked;
         f.querySelector("button").disabled = true;
         try {
-          await api(path, { method: "POST", body: { action, ...body, code: key, id: key } });
+          await api(path, { method: "POST", body: { action, ...body, code: key, id: key, key } });
           f.closest("dialog").close();
           f.reset();
           await render();

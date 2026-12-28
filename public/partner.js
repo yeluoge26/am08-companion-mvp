@@ -39,6 +39,18 @@
         ? `<div class="row"><h1>${esc(d.partner.name)}</h1><button class="btn secondary" id="reload">${t[8]}</button><button class="btn secondary" id="exit">${t[4]}</button></div>${detail(d, true)}
  <details class="panel"><summary>${t[5]}</summary><form id="password" class="stack"><label class="form-field">${t[2]}<input name="current" type="password" autocomplete="current-password" required></label><label class="form-field">${t[6]}<input name="password" type="password" autocomplete="new-password" required minlength="12"></label><button class="btn">${t[5]}</button></form></details>`
         : `<form id="login" class="auth panel stack"><h1>${t[0]}</h1><label class="form-field">${t[1]}<input type="email" name="email" required autocomplete="username"></label><label class="form-field">${t[2]}<input type="password" name="password" required autocomplete="current-password"></label><button class="btn">${t[3]}</button></form>`;
+      if (d.partner)
+        mountPartnerGrowth(root.querySelector(".growth"), d, {
+          cost: async (body) => {
+            await api("cost", body);
+            await render();
+          },
+          campaign: async (body) => {
+            await api("campaign", body);
+            await render();
+          },
+          statement: (month) => api("statement", { month }),
+        });
     } catch (e) {
       error.textContent = e.message;
     }

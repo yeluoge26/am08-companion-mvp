@@ -232,3 +232,62 @@ body.admin-app {
     min-height: 42px;
   }
 }
+.growth,
+.growth > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.growth-fields,
+.qr-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 162px), 1fr));
+  align-items: center;
+  gap: 12px;
+}
+.growth-fields > * {
+  min-width: 0;
+  width: 100%;
+}
+.growth-fields [hidden] {
+  display: none;
+}
+.qr-links > div {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  background: #202534;
+  border-radius: 14px;
+  padding: 16px;
+}
+.qr-links canvas {
+  width: min(100%, 170px);
+  height: auto;
+  image-rendering: pixelated;
+  border-radius: 6px;
+}
+.qr-links a {
+  color: #bdb3ff;
+}
+.growth [role="status"]:empty {
+  display: none;
+}
+.admin-app dialog:has(.growth) {
+  width: min(1000px, 95vw);
+  max-width: 95vw;
+}
+@media (max-width: 600px) {
+  .qr-links {
+    grid-auto-flow: column;
+    grid-auto-columns: 78%;
+    grid-template-columns: none;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+  }
+  .qr-links > div {
+    scroll-snap-align: start;
+  }
+}
+
+.growth-fields[hidden] {
+  display: none;
+}

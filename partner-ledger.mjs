@@ -1,5 +1,7 @@
+import { partnerNetwork } from "./partner-network.mjs";
 // Amounts are integer minor units. Accrual and reversal run in the order transaction.
-export function partnerLedger({ db, one, all, run, id, now, fail, audit, transaction, text }) {
+export function partnerLedger(deps) {
+  const { db, one, all, run, id, now, fail, audit, transaction, text } = deps;
   db.exec(`
 CREATE TABLE IF NOT EXISTS partners(
  code TEXT PRIMARY KEY,email TEXT UNIQUE NOT NULL,name TEXT NOT NULL,digest TEXT NOT NULL,
@@ -20,37 +22,13 @@ CREATE TABLE IF NOT EXISTS partner_requests(
 CREATE UNIQUE INDEX IF NOT EXISTS partner_open ON partner_requests(code,currency) WHERE status IN ('pending','approved');
 CREATE INDEX IF NOT EXISTS requests_by_partner ON partner_requests(code,created);
 `);
-  function earn(order) {
-    const p = one(
-      "SELECT p.code,p.bps,r.channel FROM partner_refs r JOIN partners p ON p.code=r.code WHERE uid=? AND p.active=1",
-      order.user_id,
-    );
-    if (!p || !p.bps || order.amount <= 0) return;
-    const amount = Number((BigInt(order.amount) * BigInt(p.bps)) / 10000n);
-    if (!amount) return;
-    const at = now(),
-      available = new Date(Date.parse(at) + 7 * 86400000).toISOString();
-    run(
-      "INSERT INTO partner_entries VALUES(?,'earn',?,?,?,?,?,?,?,?) ON CONFLICT(order_id,kind) DO NOTHING",
-      order.id,
-      p.code,
-      p.channel,
-      order.currency,
-      order.amount,
-      p.bps,
-      amount,
-      at,
-      available,
-    );
-  }
+  const network = partnerNetwork(deps);
   function reverse(oid) {
-    const entry = one("SELECT * FROM partner_entries WHERE order_id=? AND kind='earn'", oid);
-    if (!entry) return;
     const at = now();
-    if (
-      !run(
-        "INSERT INTO partner_entries VALUES(?,'refund',?,?,?,?,?,?,?,?) ON CONFLICT(order_id,kind) DO NOTHING",
+    for (const entry of all("SELECT * FROM partner_book WHERE order_id=? AND kind='earn'", oid)) {
+      const values = [
         oid,
+        "refund",
         entry.code,
         entry.channel,
         entry.currency,
@@ -59,22 +37,25 @@ CREATE INDEX IF NOT EXISTS requests_by_partner ON partner_requests(code,created)
         -entry.amount,
         at,
         entry.available,
-      ).changes
-    )
-      return;
-    if (entry.available <= at) {
-      const pending = one(
-        "SELECT id FROM partner_requests WHERE code=? AND currency=? AND status IN ('pending','approved')",
-        entry.code,
-        entry.currency,
-      );
-      if (pending) {
-        run(
-          "UPDATE partner_requests SET status='rejected',note='退款后请重新申请',updated=? WHERE id=?",
-          at,
-          pending.id,
+      ];
+      const inserted = entry.depth
+        ? run("INSERT OR IGNORE INTO partner_shares VALUES(?,?,?,?,?,?,?,?,?,?,?)", ...values, entry.depth)
+        : run("INSERT OR IGNORE INTO partner_entries VALUES(?,?,?,?,?,?,?,?,?,?)", ...values);
+      if (!inserted.changes) continue;
+      if (entry.available <= at) {
+        const pending = one(
+          "SELECT id FROM partner_requests WHERE code=? AND currency=? AND status IN ('pending','approved')",
+          entry.code,
+          entry.currency,
         );
-        audit(null, "partner.reversal", pending.id, { order: oid });
+        if (pending) {
+          run(
+            "UPDATE partner_requests SET status='rejected',note='退款后请重新申请',updated=? WHERE id=?",
+            at,
+            pending.id,
+          );
+          audit(null, "partner.reversal", pending.id, { order: oid });
+        }
       }
     }
   }
@@ -82,7 +63,7 @@ CREATE INDEX IF NOT EXISTS requests_by_partner ON partner_requests(code,created)
     const at = now();
     return all(
       `WITH sums AS (SELECT currency,sum(amount) total,
- sum(CASE WHEN available>? THEN amount ELSE 0 END) frozen FROM partner_entries WHERE code=? GROUP BY currency),
+ sum(CASE WHEN available>? THEN amount ELSE 0 END) frozen FROM partner_book WHERE code=? GROUP BY currency),
  payouts AS (SELECT currency,sum(CASE WHEN status='settled' THEN amount ELSE 0 END) settled,
  sum(CASE WHEN status IN ('pending','approved') THEN amount ELSE 0 END) reserved FROM partner_requests WHERE code=? GROUP BY currency)
  SELECT currency,total,frozen,coalesce(settled,0) settled,coalesce(reserved,0) reserved,
@@ -94,6 +75,7 @@ CREATE INDEX IF NOT EXISTS requests_by_partner ON partner_requests(code,created)
   }
   function request(code, currency, expected) {
     return transaction(() => {
+      network.check(code);
       const b = balances(code).find((x) => x.currency === currency);
       if (
         !one("SELECT 1 FROM partners WHERE code=? AND active=1", code) ||
@@ -133,6 +115,7 @@ CREATE INDEX IF NOT EXISTS requests_by_partner ON partner_requests(code,created)
         fail(409, "结算状态已变更");
       if (next !== "rejected" && !one("SELECT 1 FROM partners WHERE code=? AND active=1", row.code))
         fail(409, "代理已停用");
+      if (next !== "rejected") network.check(row.code);
       const note = text(body.note, 160),
         reference = next === "settled" ? note : null;
       if (reference && one("SELECT 1 FROM partner_requests WHERE reference=?", reference))
@@ -154,5 +137,5 @@ CREATE INDEX IF NOT EXISTS requests_by_partner ON partner_requests(code,created)
       return { ok: true };
     });
   }
-  return { earn, reverse, balances, request, review };
+  return { ...network, reverse, balances, request, review };
 }

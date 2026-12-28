@@ -46,6 +46,7 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         page.wait_for_selector('dialog input[readonly]')
         page.keyboard.press('Escape')
         portal=browser.new_page(locale='zh-CN',viewport={'width':390,'height':844})
+        portal.set_default_timeout(5000)
         portal.on('pageerror',lambda e:errors.append(str(e)))
         portal.goto(origin+'/partner/')
         portal.fill('#login [name=email]','a@partner.test')
@@ -65,7 +66,39 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         def manage(action,**data):
             return post(page.request,'admin/partners',dict(action=action,**data),staff)
         other=manage('create',email='b@partner.test',name='B',password=password,bps=500)['code']
-        for c in (code,other):
+        portal.set_default_timeout(5000)
+        root=manage('create',email='top@partner.test',name='Top',password=password,bps=2500)['code']
+        middle=manage('create',email='mid@partner.test',name='Mid',password=password,bps=2000,parent=root)['code']
+        manage('update',code=code,bps=1250,active=True,parent=middle)
+        post(page.request,'admin/partners',dict(action='update',code=other,bps=500,active=True,parent=code),staff,409)
+        post(page.request,'admin/partners',dict(action='update',code=root,bps=500,active=True),staff,409)
+        post(page.request,'admin/partners',dict(action='update',code=middle,bps=2000,active=True,parent=code),staff,409)
+        def inspect(agent):
+            return page.request.get(origin+'/api/admin/partners?code='+agent,headers=staff).json()
+        portal.fill('.growth [name=source]','Newsletter')
+        portal.fill('.growth [name=name]','Spring')
+        portal.click('.growth form button')
+        portal.wait_for_selector('.links option:nth-child(2)',state='attached')
+        campaign=inspect(code)['marketing']['list'][0]
+        key_campaign=campaign['id']
+        portal.select_option('.links',key_campaign)
+        assert portal.locator('.qr-links canvas').count()==3
+        import cv2,base64,numpy as np
+        for i,link in enumerate(campaign['links']):
+            uri=portal.locator('.qr-links a').nth(i).get_attribute('href')
+            png=cv2.imdecode(np.frombuffer(base64.b64decode(uri.split(',')[1]),np.uint8),0)
+            assert cv2.QRCodeDetector().detectAndDecode(png)[0]==link
+        portal.click('.toggle')
+        portal.wait_for_selector('.links option:nth-child(2):has-text("已暂停")',state='attached')
+        assert not req.get(origin+'/r/'+key_campaign,max_redirects=0).headers.get('set-cookie')
+        portal.select_option('.links',key_campaign)
+        portal.click('.toggle')
+        portal.wait_for_selector('.links option:nth-child(2):has-text("已暂停")',state='detached')
+        portal.select_option('.links',key_campaign)
+        portal.fill('.spend [name=amount]','0.50')
+        portal.click('.spend button')
+        portal.wait_for_selector('.growth :text("USD 0.50")')
+        for c in (key_campaign,other):
             assert req.get(origin+'/r/'+c,max_redirects=0).status==302
         member=post(req,'auth/register',dict(name='User',email='user@member.test',password=password,adult=True),expected=201)
         headers={'X-CSRF-Token':member['csrf'],'Idempotency-Key':'order-1'}
@@ -89,6 +122,18 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         assert d['channels'][0]['signups']==1 and len(d['entries'])==1
         amount=order['amount']*1250//10000
         assert d['balances'][0]['frozen']==amount
+        assert d['marketing']['returns'][0]['earned']==amount and d['marketing']['returns'][0]['cost']==50
+        row=d['marketing']['rows'][0]
+        assert row['campaign']==key_campaign and row['paid']==row['signups']==row['n']==1 and not row['eligible1']
+        assert inspect(middle)['balances'][0]['total']==order['amount']*750//10000
+        assert inspect(root)['balances'][0]['total']==order['amount']*500//10000
+        assert d['statement']['rows'][0]['closing']==amount
+        assert d['statement']['lines'][0]['campaign']==key_campaign
+        portal.reload()
+        with portal.expect_download() as dl:
+            portal.click('.csv')
+        assert key_campaign in dl.value.path().read_text(encoding='utf-8-sig')
+
         args=dict(currency='USD',amount=amount)
         ph={'X-CSRF-Token':d['csrf']}
         post(portal.request,'partner/request',args,{},403)
@@ -112,6 +157,10 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         assert summary()['balances'][0]['settled']==amount
         post(page.request,'admin/orders/'+order['id']+'/refund',dict(reason='test refund',reference='local-1',confirmExternal=True),staff)
         assert summary()['balances'][0]['available']==-amount
+        assert all(inspect(c)['balances'][0]['total']==0 for c in [root,middle])
+        assert summary()['marketing']['returns'][0]['earned']==0
+        st=summary()['statement']['rows'][0]
+        assert st['closing']==-amount and st['settled']==amount and st['refunds']==-amount
         import hmac,hashlib,urllib.parse,json
         def launch(ref):
             fields=dict(start_param='p_'+ref,user=json.dumps(dict(id=170,first_name='Sample')),auth_date=str(int(time.time())))
@@ -119,9 +168,20 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
             fields['hash']=hmac.new(key,chr(10).join(k+'='+fields[k] for k in sorted(fields)).encode(),hashlib.sha256).hexdigest()
             return urllib.parse.urlencode(fields)
         mini=browser.new_context().request
-        post(mini,'telegram/login',dict(initData=launch(code),existingOnly=True))
+        post(mini,'telegram/login',dict(initData=launch(key_campaign),existingOnly=True))
         post(mini,'telegram/login',dict(initData=launch(other),adult=True))
         assert summary()['channels'][2]['signups']==1
+        assert any(x['campaign']==key_campaign and x['platform']=='mini' and x['signups']==1 for x in summary()['marketing']['rows'])
+        unused=browser.new_context().request
+        assert unused.get(origin+'/r/'+key_campaign,max_redirects=0).status==302
+        post(unused,'auth/register',dict(name='Self',email='a@partner.test',password=password,adult=True),expected=201)
+        assert summary()['channels'][0]['signups']==1
+        page.reload()
+        page.click('[data-partner=reviewFlag]')
+        page.fill('#partner-admin-form [name=note]','verified self referral blocked')
+        page.click('#partner-admin-form button')
+        page.wait_for_selector('[data-partner=reviewFlag]',state='detached')
+        assert 'verified self referral blocked' in page.inner_text('body')
         manage('update',code=code,bps=1250,active=False)
         assert not summary()['partner']
         assert not errors,errors

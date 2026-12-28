@@ -28,11 +28,11 @@ window.PartnerView = (() => {
     const channel = { web: "Web", telegram: "Telegram Bot", mini: "Mini App" };
     return `<section class="panel stack"><h2>${t[0]} · ${t[3]} ${d.partner.bps / 100}%</h2><p class="muted">${t[25]}</p>
  ${d.channels.map((c, i) => `<label class="form-field">${channel[c.channel]}　·　${t[1]} ${c.visits}　·　${t[2]} ${c.signups}<input readonly value="${esc(d.links[i])}"></label>`).join("")}</section>
- <section class="panel stack"><h2>${t[4]}</h2>${table(
+ <div class="growth stack"></div><section class="panel stack"><h2>${t[4]}</h2>${table(
    [...t.slice(5, 9), ""],
    d.balances.map((b) => [
      ...["frozen", "reserved", "settled", "available"].map((k) => money(b[k], b.currency)),
-     portal && b.available > 0 && !b.reserved
+     portal && !d.marketing.hold && b.available > 0 && !b.reserved
        ? `<button class="btn" data-currency="${esc(b.currency)}" data-amount="${b.available}">${t[9]}</button>`
        : "",
    ]),
@@ -50,7 +50,7 @@ window.PartnerView = (() => {
    [...t.slice(11, 14), t[3], t[14], t[15]],
    d.entries.map((e) => [
      e.created.slice(0, 10),
-     channel[e.channel],
+     channel[e.channel] + (e.depth ? " · L" + (e.depth + 1) : ""),
      money(e.gross, e.currency),
      e.bps / 100 + "%",
      money(e.amount, e.currency),

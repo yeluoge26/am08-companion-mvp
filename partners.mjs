@@ -1,3 +1,4 @@
+import { partnerCampaigns } from "./partner-campaigns.mjs";
 import { partnerLedger } from "./partner-ledger.mjs";
 export function createPartners(deps) {
   const {
@@ -18,7 +19,6 @@ export function createPartners(deps) {
     limit,
     text,
     audit,
-    ORIGIN,
     clientIP,
     json,
     verifyMutation,
@@ -30,7 +30,9 @@ export function createPartners(deps) {
  CREATE INDEX IF NOT EXISTS partner_touch_exp ON partner_touch(expires);
  CREATE TABLE IF NOT EXISTS partner_traffic(day TEXT,code TEXT,channel TEXT,n INTEGER DEFAULT 0,PRIMARY KEY(day,code,channel));
  `);
+  const campaigns = partnerCampaigns(deps);
   const cleanup = () => {
+    campaigns.clean();
     run("DELETE FROM partner_touch WHERE expires<=?", Date.now());
     run("DELETE FROM partner_sessions WHERE expires<=?", Date.now());
   };
@@ -48,27 +50,7 @@ export function createPartners(deps) {
       ?.split(/;\s*/)
       .find((v) => v.startsWith(key + "="))
       ?.slice(key.length + 1) || "";
-  function touch(visitor, code, channel) {
-    if (!/^[a-f0-9]{32}$/.test(code) || !one("SELECT 1 FROM partners WHERE code=? AND active=1", code))
-      return false;
-    const t = Date.now();
-    const added = run(
-      "INSERT INTO partner_touch VALUES(?,?,?,?) ON CONFLICT(visitor) DO UPDATE SET code=excluded.code,channel=excluded.channel,expires=excluded.expires WHERE partner_touch.expires<=?",
-      visitor,
-      code,
-      channel,
-      t + 2592000000,
-      t,
-    );
-    if (added.changes)
-      run(
-        "INSERT INTO partner_traffic VALUES(?,?,?,1) ON CONFLICT DO UPDATE SET n=n+1",
-        now().slice(0, 10),
-        code,
-        channel,
-      );
-    return !!added.changes;
-  }
+  const { visit: touch, bind } = campaigns;
   function redirect(req, res, code) {
     const existing = read(req, "am08_ref");
     const token = /^[a-f0-9]{32}$/.test(existing) ? existing : id();
@@ -80,17 +62,6 @@ export function createPartners(deps) {
       "Referrer-Policy": "no-referrer",
     });
     res.end();
-  }
-  function bind(uid, visitor) {
-    const ref = one(
-      "SELECT t.code,t.channel FROM partner_touch t JOIN partners p ON t.code=p.code JOIN users u ON u.id=? WHERE visitor=? AND expires>? AND p.active=1 AND p.email<>u.email AND u.role=?",
-      uid,
-      visitor,
-      Date.now(),
-      "user",
-    );
-    run("DELETE FROM partner_touch WHERE visitor=?", visitor);
-    if (ref) run("INSERT OR IGNORE INTO partner_refs VALUES(?,?,?,?)", uid, ref.code, ref.channel, now());
   }
   function telegramTouch(tid, start, channel) {
     if (
@@ -113,18 +84,20 @@ export function createPartners(deps) {
       ).n,
       signups: one("SELECT count(*) n FROM partner_refs WHERE code=? AND channel=?", code, channel).n,
     }));
-    const bot = process.env.TELEGRAM_BOT_USERNAME || "am08dotone_bot";
+
     return {
       partner: p,
       channels,
       balances: ledger.balances(code),
-      links: [
-        ORIGIN + "/r/" + code,
-        "https://t.me/" + bot + "?start=p_" + code,
-        "https://t.me/" + bot + "?startapp=p_" + code,
-      ],
+      links: campaigns.links(code),
+      marketing: campaigns.report(code),
+      team: all(
+        "SELECT p.name,p.bps,p.active FROM partner_tree t JOIN partners p ON p.code=t.child WHERE t.parent=?",
+        code,
+      ),
+      statement: ledger.statement(code, now().slice(0, 7)),
       entries: all(
-        "SELECT kind,channel,currency,gross,bps,amount,created,available FROM partner_entries WHERE code=? ORDER BY rowid DESC LIMIT 100",
+        "SELECT depth,kind,channel,currency,gross,bps,amount,created,available FROM partner_book WHERE code=? ORDER BY created DESC LIMIT 100",
         code,
       ),
       requests: all("SELECT * FROM partner_requests WHERE code=? ORDER BY rowid DESC LIMIT 100", code),
@@ -160,6 +133,9 @@ export function createPartners(deps) {
       return json(res, 200, { ok: true });
     }
     if (!session) fail(401, "请登录");
+    if (route === "/api/partner/cost") return json(res, 200, campaigns.cost(session.code, body));
+    if (route === "/api/partner/campaign") return json(res, 200, campaigns.manage(session.code, body, null));
+    if (route === "/api/partner/statement") return json(res, 200, ledger.statement(session.code, body.month));
     if (route === "/api/partner/logout") {
       run("DELETE FROM partner_sessions WHERE token=?", token);
       res.setHeader("Set-Cookie", cookie("partner_sid", "", 0, "/api/partner"));
@@ -187,10 +163,14 @@ export function createPartners(deps) {
   async function admin(user, method, url, body) {
     if (method === "GET") {
       const code = url.searchParams.get("code");
+      if (code && url.searchParams.has("month")) return ledger.statement(code, url.searchParams.get("month"));
       if (code) return summary(code);
       return {
+        flags: all(
+          "SELECT f.*,p.name FROM partner_flags f JOIN partners p USING(code) ORDER BY (reviewed IS NULL) DESC,f.rowid DESC LIMIT 500",
+        ),
         partners: all(
-          "SELECT code,name,email,bps,active,created,(SELECT count(*) FROM partner_refs r WHERE r.code=p.code) signups FROM partners p ORDER BY created DESC",
+          "SELECT code,name,email,bps,active,created,(SELECT parent FROM partner_tree WHERE child=p.code) parent,(SELECT count(*) FROM partner_refs r WHERE r.code=p.code) signups FROM partners p ORDER BY created DESC",
         ),
         requests: all(
           "SELECT r.*,p.name FROM partner_requests r JOIN partners p ON r.code=p.code ORDER BY (status IN ('pending','approved')) DESC,r.rowid DESC LIMIT 500",
@@ -200,6 +180,8 @@ export function createPartners(deps) {
     const action = body.action;
     if (["approved", "rejected", "settled"].includes(action)) return ledger.review(user.id, body);
     if (user.staffRole !== "superadmin") fail(403, "仅超级管理员可修改代理");
+    if (action === "campaign") return campaigns.manage(text(body.code, 32), body, user.id);
+    if (action === "reviewFlag") return campaigns.resolve(user.id, body);
     if (!["create", "update", "reset"].includes(action)) fail(400, "操作无效");
     const digest = action === "update" ? null : await passwordHash(password(body.password));
     return transaction(() => {
@@ -227,7 +209,8 @@ export function createPartners(deps) {
         }
         if (action === "reset" || !body.active) run("DELETE FROM partner_sessions WHERE code=?", code);
       }
-      audit(user.id, "partner." + action, code, { bps, active: body.active });
+      if (action !== "reset") ledger.assign(code, body.parent);
+      audit(user.id, "partner." + action, code, { bps, active: body.active, parent: body.parent });
       return { code };
     });
   }
