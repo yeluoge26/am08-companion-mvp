@@ -10,9 +10,9 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
     origin='http://127.0.0.1:'+port
     password=secrets.token_urlsafe(24)
     env=dict(os.environ,ALLOW_MANUAL_SETTLEMENT='true',CHECKOUT_URL='',TELEGRAM_BOT_TOKEN='1234:test-only',DATA_DIR=data,PUBLIC_ORIGIN=origin,PORT=port,HOST='127.0.0.1',
-             ADMIN_EMAIL='test@example.test',ADMIN_PASSWORD=password,TELEGRAM_POLLING='false',
+             ADMIN_EMAIL='test@example.test',ADMIN_PASSWORD=password,TELEGRAM_POLLING='true',TELEGRAM_MAIN_APP='false',
              TRUST_PROXY_LOOPBACK='true',RUM_EDGE_PROXY='192.0.2.1',CF_API_TOKEN='')
-    p=subprocess.Popen(['node','server.mjs'],env=env)
+    p=subprocess.Popen(['node','--import','./tests/partner-bot-fixture.mjs','server.mjs'],env=env)
     try:
         browser=pw.chromium.launch(channel='chrome',headless=True)
         page=browser.new_page(locale='zh-CN')
@@ -139,6 +139,7 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         post(portal.request,'partner/request',args,{},403)
         post(portal.request,'partner/request',args,ph,409)
         with sqlite3.connect(data+'/app.sqlite') as db:
+            db.execute("update partner_shares set available='2000-01-01'")
             db.execute("update partner_entries set available='2000-01-01'")
         db.close()
         portal.reload()
@@ -155,15 +156,39 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
             page.click('#partner-admin-form button')
             page.wait_for_selector('[data-partner='+action+']',state='detached')
         assert summary()['balances'][0]['settled']==amount
+        shares=[(code,amount)]
+        for agent,addr,bps in [(middle,'mid@partner.test',750),(root,'top@partner.test',500)]:
+            upper=browser.new_context().request
+            post(upper,'partner/login',dict(email=addr,password=password))
+            info=upper.get(origin+'/api/partner/me').json()
+            assert info['partner']['code']==agent
+            share=order['amount']*bps//10000
+            skey=post(upper,'partner/request',dict(currency='USD',amount=share),{'X-CSRF-Token':info['csrf']},201)['id']
+            manage('approved',id=skey,note='local approval')
+            manage('settled',id=skey,note='local-receipt-'+agent)
+            shares.append((agent,share))
+        assert sum(v for c,v in shares)<=order['amount']*2500//10000
+        for agent,v in shares:
+            item=inspect(agent)
+            assert item['balances'][0]['available']==item['statement']['rows'][0]['closing']==0
+            assert item['balances'][0]['settled']==v
+        print('Local order in minor units',order['amount'],'L1/L2/L3', [v for c,v in reversed(shares)])
         post(page.request,'admin/orders/'+order['id']+'/refund',dict(reason='test refund',reference='local-1',confirmExternal=True),staff)
+        for agent,v in shares:
+            item=inspect(agent)
+            st=item['statement']['rows'][0]
+            assert st['earned']==st['settled']==v
+            assert st['refunds']==st['closing']==item['balances'][0]['available']==-v
+            assert len(item['statement']['lines'])==3
         assert summary()['balances'][0]['available']==-amount
         assert all(inspect(c)['balances'][0]['total']==0 for c in [root,middle])
         assert summary()['marketing']['returns'][0]['earned']==0
         st=summary()['statement']['rows'][0]
         assert st['closing']==-amount and st['settled']==amount and st['refunds']==-amount
         import hmac,hashlib,urllib.parse,json
-        def launch(ref):
-            fields=dict(start_param='p_'+ref,user=json.dumps(dict(id=170,first_name='Sample')),auth_date=str(int(time.time())))
+        def launch(ref,tid=170):
+            fields=dict(user=json.dumps(dict(id=tid,first_name='Sample')),auth_date=str(int(time.time())))
+            if ref:fields['start_param']='p_'+ref
             key=hmac.digest(b'WebAppData',env['TELEGRAM_BOT_TOKEN'].encode(),'sha256')
             fields['hash']=hmac.new(key,chr(10).join(k+'='+fields[k] for k in sorted(fields)).encode(),hashlib.sha256).hexdigest()
             return urllib.parse.urlencode(fields)
@@ -172,6 +197,46 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         post(mini,'telegram/login',dict(initData=launch(other),adult=True))
         assert summary()['channels'][2]['signups']==1
         assert any(x['campaign']==key_campaign and x['platform']=='mini' and x['signups']==1 for x in summary()['marketing']['rows'])
+        from pathlib import Path
+        def bot_start(tid,payload):
+            return dict(chat=dict(id=tid,type='private'),text='/start '+payload,**{'from':dict(id=tid,first_name='Local')})
+        events=[]
+        def deliver(event):
+            events.append(dict(update_id=len(events)+1,**event))
+            tmp=Path(data)/'updates.tmp'
+            tmp.write_text(json.dumps(events))
+            tmp.replace(Path(data)/'updates.json')
+            for _ in range(100):
+                with sqlite3.connect(data+'/app.sqlite') as con:
+                    row=con.execute("select offset from telegram_cursor where bot='1234'").fetchone()
+                con.close()
+                if row and row[0]>len(events):return
+                time.sleep(.05)
+            raise AssertionError('Bot update was not committed')
+        msg=bot_start(171,'p_'+key_campaign)
+        deliver(dict(message=msg))
+        deliver(dict(callback_query={'id':'1','data':'adult','from':msg['from'],'message':msg}))
+        assert summary()['channels'][1]['signups']==1
+        deliver(dict(message=bot_start(171,'p_'+other)))
+        assert inspect(other)['channels'][1]['visits']==0
+        deliver(dict(message=bot_start(172,'m_'+key_campaign)))
+        response=json.loads((Path(data)/'reply-172.json').read_text(encoding='utf8'))
+        link=response['reply_markup']['inline_keyboard'][0][0]['web_app']['url']
+        assert link.startswith(origin+'/telegram?') and 'launch=' in link
+        browser_mini=browser.new_page(viewport={'width':390,'height':844})
+        browser_mini.route('https://telegram.org/js/*',lambda r:r.fulfill(body="window.Telegram={WebApp:{initData:new URLSearchParams(location.hash.slice(1)).get('tgWebAppData'),ready(){},expand(){},onEvent(){}}}",content_type='application/javascript'))
+        browser_mini.goto(link+'#'+urllib.parse.urlencode({'tgWebAppData':launch(None,172)}))
+        browser_mini.locator('a.card').first.wait_for(timeout=6000)
+        assert summary()['channels'][2]['visits']==2
+        assert summary()['channels'][2]['signups']==1
+        browser_mini.locator('a.card').first.click()
+        with browser_mini.expect_response(lambda r:r.url.endswith('/api/telegram/login') and r.request.method=='POST', timeout=5000) as accepted:
+            browser_mini.locator('#entry-accept').click(timeout=5000)
+        assert accepted.value.ok,accepted.value.status
+        browser_mini.locator('.role-consent').wait_for(state='detached',timeout=4000)
+        assert summary()['channels'][2]['signups']==2
+        assert all(x['signups']==0 for x in inspect(other)['channels'])
+        print('PASS Bot, Mini button, signed direct launch and existing-account protection')
         unused=browser.new_context().request
         assert unused.get(origin+'/r/'+key_campaign,max_redirects=0).status==302
         post(unused,'auth/register',dict(name='Self',email='a@partner.test',password=password,adult=True),expected=201)

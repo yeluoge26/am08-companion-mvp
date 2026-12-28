@@ -4,7 +4,7 @@
 
 - 超管在 /admin/#admin/partners 开户、指定比例、重置密码或停用账号。财务可查看代理与审核结算。其他员工默认无权限。
 - 代理使用 /partner/ 的独立账号登录。登录有效期 12 小时，修改密码、重置密码和停用会撤销全部代理会话。代理账号不能作为会员或员工登录。
-- 代理端显示 Web、Telegram Bot、Mini App 三种链接及汇总数据。点击链接输入框即可选中复制。机器人用户名由 TELEGRAM_BOT_USERNAME 指定，默认 am08dotone_bot。直达小程序需要此机器人已在 Telegram 配置主 Mini App。上线前可先使用 Bot 链接。
+- 代理端显示 Web、Telegram Bot、Mini App 三种链接及汇总数据。点击链接输入框即可选中复制。机器人用户名由 TELEGRAM_BOT_USERNAME 指定，默认 am08dotone_bot。小程序推广默认经 /start m_推广码 返回打开按钮，按钮凭据绑定当前 Telegram 身份，30 分钟有效且仅可使用一次。通过小程序登录签名验证后才计入首次触达。若已在 Telegram 配置主 Mini App，可设置 TELEGRAM_MAIN_APP=true 切换为 startapp 直达。旧版 startapp 链接需要主应用支持，未配置时请重新下载二维码。
 - 超管设置佣金比例，精确到 0.01 个百分点。后台只登记外部已完成的结算凭证，不收集银行资料、不调用支付或生图服务。
 
 ## 归因边界

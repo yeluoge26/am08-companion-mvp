@@ -12,11 +12,12 @@
  };
  app.onEvent('contentSafeAreaChanged',fit);fit();
  const launch=app.initData;
+ const ticket=new URLSearchParams(location.search).get('launch');
  history.replaceState(null,'',location.pathname+'#home');
  route();
  window.telegramBootstrap=async(adult=false)=>{
   const me=await (await fetch('/api/me',{cache:'no-store'})).json();
-  const response=await fetch('/api/telegram/login',{method:'POST',headers:{'Content-Type':'application/json',...(me.csrf?{'X-CSRF-Token':me.csrf}:{})},body:JSON.stringify({initData:launch,adult,existingOnly:!adult})});
+  const response=await fetch('/api/telegram/login',{method:'POST',headers:{'Content-Type':'application/json',...(me.csrf?{'X-CSRF-Token':me.csrf}:{})},body:JSON.stringify({initData:launch,launch:ticket,adult,existingOnly:!adult})});
   if(response.ok){
    window.telegramNeedsConsent=!!(await response.json()).needsConsent;
    return;

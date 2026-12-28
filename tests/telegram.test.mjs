@@ -4,8 +4,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHmac} from 'node:crypto';
 import {telegram,verifyLaunch} from '../telegram.mjs';
 const token='1234:test-only';
-function launch(ts=Math.floor(Date.now()/1000)){
- const raw=new URLSearchParams({user:JSON.stringify({id:12,first_name:'小明'}),auth_date:String(ts)});
+function launch(ts=Math.floor(Date.now()/1000),id=12){
+ const raw=new URLSearchParams({user:JSON.stringify({id,first_name:'小明'}),auth_date:String(ts)});
  const secret=createHmac('sha256','WebAppData').update(token).digest();
  raw.set('hash',createHmac('sha256',secret).update('auth_date='+ts+'\nuser='+raw.get('user')).digest('hex'));
  return raw.toString();
@@ -50,3 +50,27 @@ test('Telegram sets a valid Mini App menu and continues polling on a rejected lo
  assert.ok(menus.every(m=>m.commands.length===6));
  assert.equal(requests.at(-1).method,'getUpdates');
 });
+
+test('Mini App referral requires the same signed Telegram identity and consumes the button once',async t=>{
+ const db=new DatabaseSync(':memory:');t.after(()=>db.close());
+ db.exec('CREATE TABLE users(id PRIMARY KEY,name,email,role,created)')
+ const messages=[],refs=[]
+ const bot=telegram({db,token,origin:'https://example.test',fail:status=>{throw Error(String(status))},onReferral:(...v)=>refs.push(v),fetchImpl:async(_,options)=>{messages.push(JSON.parse(options.body));return Response.json({ok:true,result:true})}})
+ const code='b'.repeat(32)
+ const message={from:{id:12},chat:{id:12,type:'private'},text:'/start m_'+code}
+ await bot.update({message})
+ assert.equal(refs.length,0)
+ const button=()=>new URL(messages.at(-1).reply_markup.inline_keyboard[0][0].web_app.url).searchParams.get('launch')
+ const ticket=button()
+ assert.match(ticket,/^[a-f0-9]{48}$/)
+ const login=(raw,key=ticket)=>bot.login({initData:raw,launch:key,existingOnly:true})
+ await assert.rejects(login('invalid'))
+ await login(launch(undefined,13))
+ assert.equal(refs.length,0)
+ await login(launch());await login(launch())
+ assert.deepEqual(refs,[[12,'p_'+code,'mini']])
+ await bot.update({message})
+ db.exec('UPDATE telegram_partner_launch SET expires=0')
+ await login(launch(),button())
+ assert.equal(refs.length,1)
+})

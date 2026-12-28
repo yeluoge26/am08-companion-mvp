@@ -1,5 +1,5 @@
 import { displayName, withLocale, choose } from './locale.mjs';
-import {createHmac,timingSafeEqual} from 'node:crypto';
+import {createHmac,timingSafeEqual,randomBytes} from 'node:crypto';
 
 export function verifyLaunch(raw,token,time=Date.now()){
  if(!token||typeof raw!=='string'||raw.length>16384)return null;
@@ -16,6 +16,20 @@ export function verifyLaunch(raw,token,time=Date.now()){
 export function telegram({db,token,origin,onReferral,create,fail,visibleCharacter,ageAccess,operations,conversation,reply,metrics,community,fetchImpl=fetch}){
  const one=(q,...a)=>db.prepare(q).get(...a),run=(q,...a)=>db.prepare(q).run(...a);
  db.exec('CREATE TABLE IF NOT EXISTS telegram_users(tid TEXT PRIMARY KEY,uid TEXT UNIQUE REFERENCES users(id) ON DELETE CASCADE,selected TEXT);CREATE TABLE IF NOT EXISTS telegram_cursor(bot TEXT PRIMARY KEY,offset INTEGER)');
+ // A menu Web App does not receive a signed start_param. Exchange a short-lived
+ // button ticket only after Telegram has authenticated the same private user.
+ db.exec(`CREATE TABLE IF NOT EXISTS telegram_partner_launch(
+    ticket TEXT PRIMARY KEY, owner TEXT NOT NULL, referral TEXT NOT NULL, expires INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS tg_launch_expiry ON telegram_partner_launch(expires);`);
+ const launchOwner=tid=>createHmac('sha256',token).update('partner-launch:'+tid).digest('hex');
+ function miniButton(tid,code){
+   const ticket=randomBytes(24).toString('hex');
+   run('DELETE FROM telegram_partner_launch WHERE expires<=?',Date.now());
+   run('INSERT INTO telegram_partner_launch VALUES(?,?,?,?)',ticket,launchOwner(tid),'p_'+code,Date.now()+1800000);
+   const button=app();
+   button.web_app.url+='&launch='+ticket;
+   return button;
+ }
  const lookup=tid=>one('SELECT u.id,u.name,u.email,u.role,u.created,t.selected FROM telegram_users t JOIN users u ON u.id=t.uid WHERE t.tid=?',String(tid));
  async function account(person,allow){
   let u=lookup(person.id);
@@ -27,7 +41,11 @@ export function telegram({db,token,origin,onReferral,create,fail,visibleCharacte
   if(!token)fail(503,choose('Telegram 机器人尚未配置','Chưa cấu hình bot Telegram','Telegramボット未設定','텔레그램 봇이 설정되지 않았습니다','Telegram bot is not configured'));
   const person=verifyLaunch(body.initData,token);
   if(!person)fail(401,choose('Telegram 登录已过期，请重新打开小程序','Phiên đã hết hạn. Hãy mở lại ứng dụng.','ログイン期限が切れました。ミニアプリを開き直してください。','로그인이 만료되었습니다. 미니 앱을 다시 여세요.','Telegram login expired. Reopen the Mini App.'));
-  onReferral?.(person.id,new URLSearchParams(body.initData).get('start_param'),'mini');
+  let start=new URLSearchParams(body.initData).get('start_param');
+  if(!start&&typeof body.launch==='string'&&/^[a-f0-9]{48}$/.test(body.launch)){
+    start=one('DELETE FROM telegram_partner_launch WHERE ticket=? AND owner=? AND expires>? RETURNING referral',body.launch,launchOwner(person.id),Date.now())?.referral;
+  }
+  if(start)onReferral?.(person.id,start,'mini');
   if(body.existingOnly===true)return account(person,false);
   if(body.adult!==true)fail(400,choose('请先确认年龄','Hãy xác nhận tuổi trước.','先に年齢をご確認ください。','먼저 나이를 확인하세요.','Confirm your age first.'));
   return account(person,true);
@@ -47,6 +65,11 @@ export function telegram({db,token,origin,onReferral,create,fail,visibleCharacte
   const send=(text,rows=[])=>api('sendMessage',{chat_id:target,text,reply_markup:{inline_keyboard:[...rows,[app()]]}});
   try{
    if(!cb&&typeof m.text==='string'){
+    const launch=m.text.trim().match(/^\/start(?:@\w+)?\s+m_([a-f0-9]{32})$/);
+    if(launch&&token){
+      return api('sendMessage',{chat_id:target,text:choose('点击下方按钮打开 AM08 小程序。','Mở AM08 bằng nút bên dưới.','下のボタンで AM08 を開いてください。','아래 버튼으로 AM08을 열어 주세요.','Open AM08 using the button below.'),
+        reply_markup:{inline_keyboard:[[miniButton(target,launch[1])]]}});
+    }
     const referral=m.text.trim().match(/^\/start(?:@\w+)?\s+(p_[a-f0-9]{32})$/)
     if(referral)onReferral?.(p.id,referral[1],'telegram')
    }

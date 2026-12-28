@@ -820,6 +820,7 @@ server.listen(PORT, HOST, () =>
 );
 const cleanup = setInterval(() => {
   partners.cleanup();
+  run("DELETE FROM telegram_partner_launch WHERE expires<=?",Date.now());
   run("DELETE FROM sessions WHERE expires<?", Date.now());
   run("DELETE FROM login_limits WHERE reset<?", Date.now());
   run("DELETE FROM password_resets WHERE expires<?", Date.now());
