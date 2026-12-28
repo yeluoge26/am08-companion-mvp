@@ -42,6 +42,7 @@ export function telegram({db,token,origin,onReferral,create,fail,visibleCharacte
   const person=verifyLaunch(body.initData,token);
   if(!person)fail(401,choose('Telegram 登录已过期，请重新打开小程序','Phiên đã hết hạn. Hãy mở lại ứng dụng.','ログイン期限が切れました。ミニアプリを開き直してください。','로그인이 만료되었습니다. 미니 앱을 다시 여세요.','Telegram login expired. Reopen the Mini App.'));
   let start=new URLSearchParams(body.initData).get('start_param');
+  if (/^p_[a-f0-9]{32}$/.test(start)) console.info("Telegram Mini App: signed referral received");
   if(!start&&typeof body.launch==='string'&&/^[a-f0-9]{48}$/.test(body.launch)){
     start=one('DELETE FROM telegram_partner_launch WHERE ticket=? AND owner=? AND expires>? RETURNING referral',body.launch,launchOwner(person.id),Date.now())?.referral;
   }

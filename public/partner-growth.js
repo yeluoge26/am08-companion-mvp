@@ -62,8 +62,8 @@ window.mountPartnerGrowth = (el, d, { campaign, statement, cost }) => {
     }
     for (const [i, url] of (active || d).links.entries()) {
       const div = document.createElement("div");
-      const title = Object.values(platforms)[i];
-      div.innerHTML = `<strong>${title}</strong><canvas width="320" height="320" aria-label="${title} QR"></canvas><button class="btn secondary small" type="button">${t[28]}</button><a download="AM08-${Object.keys(platforms)[i]}.png">${t[7]}</a>`;
+      const title = i === 3 ? PartnerView.backupLabel() : Object.values(platforms)[i];
+      div.innerHTML = `<strong>${title}</strong><canvas width="320" height="320" aria-label="${title} QR"></canvas><button class="btn secondary small" type="button">${t[28]}</button><a download="AM08-${Object.keys(platforms)[i] || "mini-backup"}.png">${t[7]}</a>`;
       const canvas = div.querySelector("canvas"),
         ctx = canvas.getContext("2d");
       const qr = qrcode(0, "M");

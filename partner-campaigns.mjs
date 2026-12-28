@@ -28,7 +28,8 @@ export function partnerCampaigns({ db, run, all, one, text, fail, now, id, audit
     return [
       ORIGIN + "/r/" + code,
       "https://t.me/" + bot + "?start=p_" + code,
-      "https://t.me/" + bot + (process.env.TELEGRAM_MAIN_APP==="true"?"?startapp=p_":"?start=m_") + code,
+      ...(process.env.TELEGRAM_MAIN_APP === "true" ? ["https://t.me/" + bot + "?startapp=p_" + code] : []),
+      "https://t.me/" + bot + "?start=m_" + code,
     ];
   }
   function manage(code, b, actor) {

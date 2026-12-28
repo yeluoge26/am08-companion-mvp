@@ -10,7 +10,7 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
     origin='http://127.0.0.1:'+port
     password=secrets.token_urlsafe(24)
     env=dict(os.environ,ALLOW_MANUAL_SETTLEMENT='true',CHECKOUT_URL='',TELEGRAM_BOT_TOKEN='1234:test-only',DATA_DIR=data,PUBLIC_ORIGIN=origin,PORT=port,HOST='127.0.0.1',
-             ADMIN_EMAIL='test@example.test',ADMIN_PASSWORD=password,TELEGRAM_POLLING='true',TELEGRAM_MAIN_APP='false',
+             ADMIN_EMAIL='test@example.test',ADMIN_PASSWORD=password,TELEGRAM_POLLING='true',TELEGRAM_MAIN_APP=os.getenv('TELEGRAM_MAIN_APP','false'),
              TRUST_PROXY_LOOPBACK='true',RUM_EDGE_PROXY='192.0.2.1',CF_API_TOKEN='')
     p=subprocess.Popen(['node','--import','./tests/partner-bot-fixture.mjs','server.mjs'],env=env)
     try:
@@ -53,7 +53,8 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         portal.fill('#login [name=password]',password)
         portal.click('#login button')
         portal.wait_for_selector('#exit')
-        assert portal.locator('input[readonly]').count()==3
+        direct=env['TELEGRAM_MAIN_APP']=='true'
+        assert portal.locator('input[readonly]').count()==3+direct
         assert portal.evaluate('document.documentElement.scrollWidth<=innerWidth')
         member_context=browser.new_context()
         req=member_context.request
@@ -82,7 +83,9 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         campaign=inspect(code)['marketing']['list'][0]
         key_campaign=campaign['id']
         portal.select_option('.links',key_campaign)
-        assert portal.locator('.qr-links canvas').count()==3
+        assert portal.locator('.qr-links canvas').count()==3+direct
+        assert campaign['links'][-1].endswith('?start=m_'+key_campaign)
+        if direct: assert campaign['links'][2].endswith('?startapp=p_'+key_campaign)
         import cv2,base64,numpy as np
         for i,link in enumerate(campaign['links']):
             uri=portal.locator('.qr-links a').nth(i).get_attribute('href')
@@ -247,6 +250,14 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         page.click('#partner-admin-form button')
         page.wait_for_selector('[data-partner=reviewFlag]',state='detached')
         assert 'verified self referral blocked' in page.inner_text('body')
+        for i,agent in enumerate((root,middle,code)):
+            web=browser.new_context().request
+            before=inspect(agent)['channels'][0]['signups']
+            assert web.get(origin+'/r/'+agent,max_redirects=0).status==302
+            assert web.get(origin+'/r/'+other,max_redirects=0).status==302
+            post(web,'auth/register',dict(name='Web',email=f'web{i}@member.test',password=password,adult=True),expected=201)
+            assert inspect(agent)['channels'][0]['signups']==before+1
+            assert inspect(other)['channels'][0]['signups']==0
         manage('update',code=code,bps=1250,active=False)
         assert not summary()['partner']
         assert not errors,errors

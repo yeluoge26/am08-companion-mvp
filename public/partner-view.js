@@ -23,11 +23,15 @@ window.PartnerView = (() => {
   };
   const status = (s, t = lang.zh.split("|")) =>
     t[20 + ["pending", "approved", "rejected", "settled"].indexOf(s)];
+  function backupLabel() {
+    return ({zh:"机器人按钮备用入口",vi:"Dự phòng qua bot",ja:"ボタン経由（予備）",ko:"봇 버튼으로 열기 (예비)"})[document.documentElement.lang.slice(0,2)] || "Backup via bot button";
+  }
   function detail(d, portal = false) {
     const t = (lang[document.documentElement.lang.slice(0, 2)] || lang.en).split("|");
     const channel = { web: "Web", telegram: "Telegram Bot", mini: "Mini App" };
     return `<section class="panel stack"><h2>${t[0]} · ${t[3]} ${d.partner.bps / 100}%</h2><p class="muted">${t[25]}</p>
- ${d.channels.map((c, i) => `<label class="form-field">${channel[c.channel]}　·　${t[1]} ${c.visits}　·　${t[2]} ${c.signups}<input readonly value="${esc(d.links[i])}"></label>`).join("")}</section>
+ ${d.channels.map((c, i) => `<label class="form-field">${channel[c.channel]}　·　${t[1]} ${c.visits}　·　${t[2]} ${c.signups}<input readonly value="${esc(d.links[i])}"></label>`).join("")}
+ ${d.links[3] ? `<label class="form-field">${backupLabel()}<input readonly value="${esc(d.links[3])}"></label>` : ""}</section>
  <div class="growth stack"></div><section class="panel stack"><h2>${t[4]}</h2>${table(
    [...t.slice(5, 9), ""],
    d.balances.map((b) => [
@@ -61,5 +65,5 @@ window.PartnerView = (() => {
   document.addEventListener("click", (e) => {
     if (e.target.matches("input[readonly]")) e.target.select();
   });
-  return { detail, status, table, esc, money };
+  return { backupLabel, detail, status, table, esc, money };
 })();
