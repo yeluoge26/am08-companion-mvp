@@ -271,6 +271,14 @@ window["member-actions"] = function (ctx) {
           ctx.go("chat");
           return;
         }
+        if (action === "interest" || action === "checkout") {
+          if(action==="interest") await window.trackShop("intent",null,b.dataset.plan);
+          else window.trackShop("intent",null,b.dataset.plan)?.catch(()=>{});
+        }
+        if (action === "interest") {
+          ctx.modal(b.dataset.title, b.dataset.summary ? '<p translate="no">'+ctx.esc(b.dataset.summary)+'</p>' : "");
+          return;
+        }
         if (action === "checkout") {
           if (!ctx.needUser()) return;
           const p = ctx.plans.find((p) => p.id === b.dataset.plan);

@@ -142,7 +142,9 @@ window["member-forms"] = function (ctx) {
         const register = form.dataset.register === "true";
         await ctx.api("/api/auth/" + (register ? "register" : "login"), { method: "POST", body: b });
         await ctx.refresh();
-        ctx.go("home");
+        const [,target,role] = ctx.route();
+        ctx.go(target==="beta" && ctx.featureState.betaMode ? "beta" :
+          target==="profile" && role ? "profile/"+encodeURIComponent(role) : "home");
         ctx.toast(ctx.STATIC ? "Offline demo entered" : "Signed in successfully");
       } catch (err) {
         ctx.$(".form-error", form).textContent = err.message;

@@ -1,6 +1,7 @@
 window["admin-controls"] = function (ctx) {
   async function controlsPage() {
     let body = "";
+    if (ctx.current === "commerce") return window.commerceDashboard(ctx);
     if (ctx.current === "safety") {
       const [d, c] = await Promise.all([
         ctx.api("/api/admin/safety/rules?" + ctx.query(ctx.current)),

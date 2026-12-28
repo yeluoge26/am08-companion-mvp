@@ -58,7 +58,7 @@ window["member-layout"] = function (ctx) {
     if (ctx.featureState.betaMode) {
       ctx
         .$(".sidebar-bottom")
-        .insertAdjacentHTML("afterbegin", '<a class="navlink" href="#beta">Redeem invitation</a>');
+        .insertAdjacentHTML("afterbegin", '<a class="navlink" href="#beta">View subscription plans</a><a class="navlink" href="#beta/tokens">Token store</a>');
     }
     document.body.classList.remove("mobile-menu");
     ctx.wire();

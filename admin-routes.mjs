@@ -3,6 +3,7 @@ import path from "node:path";
 
 // Called only after the shared authentication, origin and CSRF checks.
 export function createAdminRoutes({
+  commerce,
   partners,
   rbac,
   comments,
@@ -136,6 +137,8 @@ export function createAdminRoutes({
       });
     if (await rbac.handle(req, res, url, user, body)) return;
     if (await safety.handle(req, res, url, user, body)) return;
+    if (route === "/api/admin/commerce" && method === "GET")
+      return json(res, 200, commerce.report(url.searchParams));
     if (route === "/api/admin/metrics" && method === "GET") {
       const report = metrics.report(url.searchParams);
       return json(res, 200, {

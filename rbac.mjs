@@ -22,7 +22,7 @@ const ROUTES=[
  ['POST',/^\/api\/admin\/safety\/test$/,'safety.read'],['POST',/^\/api\/admin\/safety\/import$/,'safety.write'],
  ['GET',/^\/api\/admin\/safety\/(?:config|rules|hits|baseline|advanced-baseline|export)$/,'safety.read'],['PUT',/^\/api\/admin\/safety\/config$/,'safety.write'],['POST',/^\/api\/admin\/safety\/rules$/,'safety.write'],['PUT',/^\/api\/admin\/safety\/rules\/[^/]+$/,'safety.write'],
  ['GET',/^\/api\/admin\/appeals$/,'appeals.read'],['POST',/^\/api\/admin\/appeals\/[^/]+\/resolve$/,'appeals.write'],
- ['GET',/^\/api\/admin\/metrics$/,'metrics.read'],['GET',/^\/api\/admin\/summary$/,'summary.read'],
+ ['GET',/^\/api\/admin\/(?:metrics|commerce)$/,'metrics.read'],['GET',/^\/api\/admin\/summary$/,'summary.read'],
  ['GET',/^\/api\/admin\/users(?:\/[^/]+)?$/,'users.read'],['PATCH',/^\/api\/admin\/users\/[^/]+$/,'users.write'],['POST',/^\/api\/admin\/users\/[^/]+\/sessions$/,'users.sessions'],
  ['GET',/^\/api\/admin\/characters$/,'characters.read'],['POST',/^\/api\/admin\/characters$/,'characters.write'],['PUT',/^\/api\/admin\/characters\/[^/]+$/,'characters.write'],
  ['GET',/^\/api\/admin\/plans$/,'plans.read'],['POST',/^\/api\/admin\/plans$/,'plans.write'],['PUT',/^\/api\/admin\/plans\/[^/]+$/,'plans.write'],

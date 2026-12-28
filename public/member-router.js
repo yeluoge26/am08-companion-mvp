@@ -38,7 +38,7 @@ window["member-router"] = function (ctx) {
         const key = ctx.squareRoutes.includes(page) ? ctx.squareKey(ctx.squareCategory(arg)) : null;
         const direct = page === "profile" && arg && ctx.singleProfile && arg !== ctx.singleProfile;
         const needList =
-          !["guest", "chat"].includes(page) &&
+          !["guest", "chat","beta","tokens","premium"].includes(page) &&
           !key &&
           ctx.singleProfile &&
           !direct &&
@@ -131,8 +131,7 @@ window["member-router"] = function (ctx) {
           content = await GuestChatUI.page(arg, guestData);
           break;
         case "beta":
-          if (!ctx.needUser()) return;
-          content = "<h1>Beta access</h1>" + ctx.betaForm();
+          content = await ctx.premium(arg === "tokens");
           break;
         case "home":
           ctx.category = ["all", "girls", "anime", "guys", "other"].includes(arg) ? arg : "all";
@@ -171,7 +170,7 @@ window["member-router"] = function (ctx) {
           content = await ctx.tokenStore();
           break;
         case "premium":
-          content = ctx.premium();
+          content = await ctx.premium();
           break;
         case "wallet":
           content = await ctx.wallet();
@@ -222,6 +221,14 @@ window["member-router"] = function (ctx) {
       }
       if (rid !== ctx.renderId) return;
       ctx.shell(page, content);
+      window.trackShop("visit");
+      if (page === "profile" && arg) window.trackShop("profile",arg);
+      if (page === "guest" && document.querySelector("#guest-message-form")) {
+        window.trackShop("chat",arg);
+        if(document.querySelector("#guest-message-form textarea:disabled")) window.trackShop("wall",arg);
+      }
+      if(page==="chat" && arg && document.querySelector("#message-form")) window.trackShop("chat",document.querySelector("#message-form").dataset.character);
+      if(["beta","premium","tokens"].includes(page)) window.trackShop("shop");
       if (initial === true) window.AM08Timing?.ready();
       if (page === "chat") {
         const box = ctx.$("#messages");

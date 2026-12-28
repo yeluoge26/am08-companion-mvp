@@ -1,4 +1,5 @@
 export function createApiRouter({
+  commerce,
   partners,
   getSession,
   rbac,
@@ -135,6 +136,15 @@ export function createApiRouter({
         fail(400, "Invalid JSON");
       }
       if (!body || Array.isArray(body) || typeof body !== "object") fail(400, "JSON object required");
+    }
+    if (route === "/api/commerce/event" && method === "POST") {
+      limit("commerce:" + hash(clientIP(req)), 180, 60000);
+      if(session && session.role !== "user") fail(403,"Member traffic only");
+      if(["profile","chat","wall"].includes(body.stage)){
+        const character=visibleCharacter(text(body.cid,100),session?{id:session.user_id}:null);
+        if(character.owner_id) return json(res,200,{ok:true});
+      }
+      return json(res,200,commerce.record(body));
     }
     if (portal) return partners.portal(req, res, route, body);
     if (route === "/api/performance" && method === "POST") {

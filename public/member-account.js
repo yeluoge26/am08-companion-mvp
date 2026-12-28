@@ -1,6 +1,8 @@
 window["member-account"] = function (ctx) {
   function auth(register) {
-    return `<div class="auth panel"><a class="brand" href="#home">AM08<span> Companion</span></a><h1>${register ? "Create your account" : "Welcome back"}</h1><div class="tabs"><a href="#login" class="${!register ? "active" : ""}">Log in</a><a href="#register" class="${register ? "active" : ""}">Sign up</a></div>${ctx.STATIC ? '<div class="notice">This is an offline demo. No real account is created and no password is stored.</div>' : ""}<form id="auth-form" class="stack" data-register="${register}">${register ? '<label class="form-field">Name<input name="name" autocomplete="nickname" required maxlength="60"></label>' : ""}<label class="form-field">Email<input type="email" name="email" autocomplete="email" required></label><label class="form-field">Password<input name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" minlength="${ctx.STATIC ? "1" : "12"}" maxlength="128" required><small>${ctx.STATIC ? "Use any demo value; it will not be saved." : "At least 12 characters."}</small></label>${register ? '<label class="checkline"><input type="checkbox" name="adult" required><span>I am at least 18 and agree to the <a class="pink" href="#legal">terms and privacy notice</a>.</span></label>' : ""}<p class="form-error" role="alert"></p><button class="btn wide" type="submit">${ctx.STATIC ? "Enter offline demo" : register ? "Create account" : "Log in"}</button></form><p class="muted tiny" style="margin-top:20px">${ctx.STATIC ? "Browser-local demo data is separate from MVP accounts." : "Need account recovery? Contact the deployment operator. Email recovery is not configured in this build."}</p></div>`;
+    const [,target,role]=ctx.route();
+    const next=target==="beta"?"/beta":target==="profile" && role?"/profile/"+encodeURIComponent(role):"";
+    return `<div class="auth panel"><a class="brand" href="#home">AM08<span> Companion</span></a><h1>${register ? "Create your account" : "Welcome back"}</h1><div class="tabs"><a href="#login${next}" class="${!register ? "active" : ""}">Log in</a><a href="#register${next}" class="${register ? "active" : ""}">Sign up</a></div>${ctx.STATIC ? '<div class="notice">This is an offline demo. No real account is created and no password is stored.</div>' : ""}<form id="auth-form" class="stack" data-register="${register}">${register ? '<label class="form-field">Name<input name="name" autocomplete="nickname" required maxlength="60"></label>' : ""}<label class="form-field">Email<input type="email" name="email" autocomplete="email" required></label><label class="form-field">Password<input name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" minlength="${ctx.STATIC ? "1" : "12"}" maxlength="128" required><small>${ctx.STATIC ? "Use any demo value; it will not be saved." : "At least 12 characters."}</small></label>${register ? '<label class="checkline"><input type="checkbox" name="adult" required><span>I am at least 18 and agree to the <a class="pink" href="#legal">terms and privacy notice</a>.</span></label>' : ""}<p class="form-error" role="alert"></p><button class="btn wide" type="submit">${ctx.STATIC ? "Enter offline demo" : register ? "Create account" : "Log in"}</button></form><p class="muted tiny" style="margin-top:20px">${ctx.STATIC ? "Browser-local demo data is separate from MVP accounts." : "Need account recovery? Contact the deployment operator. Email recovery is not configured in this build."}</p></div>`;
   }
   function create() {
     const styleCharacters = ctx.characters.filter(
@@ -39,20 +41,47 @@ window["member-account"] = function (ctx) {
             : `<div class="profile-layout"><img class="profile-photo" src="${ctx.image(ctx.draft.image)}" alt="Character preview"><div class="profile-details"><h2><span translate="no">${ctx.esc(ctx.draft.name)}</span></h2><div class="tags"><span class="tag">${ctx.draft.style}</span><span class="tag">${ctx.draft.age} years</span><span class="tag">性取向：${ctx.esc(ctx.orientationLabels[ctx.draft.orientation] || "未说明")}</span><span class="tag">${ctx.esc(ctx.draft.personality)}</span></div><p class="muted">${ctx.esc(ctx.draft.description || "Your new companion.")}</p><div class="notice">Your character will be private to your account. The selected portrait comes from the existing local library.</div></div></div>`
     }<div class="wizard-actions">${ctx.draft.step > 0 ? '<button class="btn secondary" data-action="wizard-back">Back</button>' : ""}<button class="btn" data-action="${ctx.draft.step === 3 ? "save-character" : "wizard-next"}">${ctx.draft.step === 3 ? "Create Character" : "Next"}</button></div></div>`;
   }
-  async function tokenStore() {
-    const data = ctx.STATIC ? { rules: [] } : await ctx.api("/api/pricing/actions");
-    return `<h1>Token store</h1>${premium(true)}${ctx.plans.some((p) => p.kind === "tokens") ? "" : '<p class="notice">No token packs are currently on sale.</p>'}<section class="panel section"><h2>Token consumption rules</h2><p>Image generation is not connected. Digital-human calls are charged per connected second; confirm the price and maximum reservation in the call dialog.</p><div class="toolbar">${data.rules.map((r) => `<button class="btn secondary" disabled><span>${{ image: "Image generation", voice_msg: "Voice message", avatar: "Avatar generation", call_second: "Digital human / second" }[r.action]}</span> · ${r.cost} <span>Tokens</span></button>`).join("")}</div></section>`;
+  function labels() {
+    return ({
+      zh:"会员权益|积分商城|积分|个月|周|会员期内文字畅聊，受公平使用及服务容量限制。|积分包不含会员时长。视频通话按接通时间扣费，实际费率以通话确认页为准。|内测期间仅展示价格，不会扣款或自动续费。|我感兴趣|已记录意向|未创建订单，未扣款。可使用邀请码领取对应权益。|查看订单详情|本次赠送|当前余额|有效至|暂无在售商品|每月约|推荐|兑换邀请码|当前未开放支付，不会生成订单。|已记录选择，未下单或扣款。|积分仅用于平台内消费。|方案|购买前确认|不自动续费",
+      en:"Membership|Credit store|credits|months|weeks|Text chat during membership is subject to fair use and capacity.|Packs exclude membership. Video is billed by connected time at the rate shown before calling.|Beta prices only. No charge or automatic renewal.|I'm interested|Interest recorded|No order or charge. Redeem an invitation for its benefits.|Review order|Included|Balance|Valid until|No items available|Approx. per month|Recommended|Redeem invitation|Payments are unavailable. No order will be created.|Selection recorded. No order or charge.|Credits are for use on this platform only.|Plan|Review purchase|No automatic renewal",
+      vi:"Quyền lợi thành viên|Cửa hàng điểm|điểm|tháng|tuần|Chat văn bản theo giới hạn sử dụng hợp lý và công suất dịch vụ.|Gói điểm không kèm thành viên. Video tính theo thời gian kết nối và giá trước cuộc gọi.|Giá thử nghiệm, không thu tiền hay tự gia hạn.|Tôi quan tâm|Đã ghi nhận|Không tạo đơn hay thu tiền. Dùng mã mời để nhận quyền lợi.|Xem đơn|Tặng kèm|Số dư|Có hạn đến|Chưa có gói|Mỗi tháng khoảng|Đề xuất|Đổi mã mời|Chưa mở thanh toán, không tạo đơn.|Đã ghi nhận, không tạo đơn hay thu tiền.|Điểm chỉ dùng trên nền tảng.|Gói|Xác nhận|Không tự gia hạn",
+      ja:"会員特典|ポイントショップ|ポイント|か月|週間|会員のテキストチャットには公平利用とサービス容量の制限があります。|ポイントに会員期間は含まれません。ビデオは接続時間に応じて通話前の表示料金で計算します。|ベータ版の参考価格です。請求・自動更新はありません。|興味あり|関心を記録しました|注文・請求はありません。招待コードで特典を受け取れます。|注文確認|付与|残高|有効期限|商品はありません|月額目安|おすすめ|招待コードを使う|決済未対応のため注文は作成されません。|選択を記録しました。注文・請求はありません。|ポイントはサービス内限定です。|プラン|購入確認|自動更新なし",
+      ko:"회원 혜택|포인트 상점|포인트|개월|주|회원 텍스트 채팅은 공정 사용 및 서비스 용량 제한이 적용됩니다.|포인트에는 회원권이 없습니다. 영상은 통화 전 표시된 요율로 연결 시간만큼 차감됩니다.|베타 가격입니다. 결제나 자동 갱신은 없습니다.|관심 있어요|관심 등록 완료|주문이나 결제는 없습니다. 초대 코드를 사용하세요.|주문 확인|지급|잔액|유효 기간|상품 없음|월 평균|추천|초대 코드 사용|결제가 중지되어 주문이 생성되지 않습니다.|선택이 기록되었습니다. 주문이나 결제는 없습니다.|포인트는 플랫폼에서만 사용 가능합니다.|요금제|구매 확인|자동 갱신 없음"
+    }[window.CandyI18n.locale.slice(0,2)]).split("|");
   }
-  function premium(tokenOnly = false) {
-    return `${ctx.billingMode === "unavailable" ? '<div class="notice">Payments are not configured. Free chat is available; paid subscriptions are not yet on sale.</div>' : ""}<h1>Plans and pricing</h1><p class="subtitle">Choose membership or additional tokens. Prices apply to this purchase only.</p><div class="plans">${ctx.plans
-      .filter((p) => !tokenOnly || p.kind === "tokens")
-      .map(
-        (p) =>
-          `<article class="plan ${p.recommended ? "featured" : ""}"><div class="deal">${p.kind === "tokens" ? "Token pack" : "Subscription"}${p.recommended ? " · Recommended" : ""}</div><h2 translate="no">${ctx.esc(p.name)}</h2><div class="price">${ctx.money(p.amount, p.currency)}</div><p>${p.kind === "tokens" ? "Token pack" : `${p.cycleCount || p.months} ${p.cycleUnit || "month"}`} · ${p.tokens} tokens</p><p translate="no">${ctx.esc(p.benefits || "")}</p><button class="btn wide" data-action="checkout" data-plan="${p.id}" ${ctx.billingMode === "unavailable" ? "disabled" : ""}>${ctx.billingMode === "unavailable" ? "Payment unavailable" : "Get Started"}</button></article>`,
-      )
-      .join(
-        "",
-      )}</div><p class="notice">No recurring payment is automatically collected. Token packs do not include membership.</p>`;
+  async function tokenStore() { return premium(true); }
+  async function premium(pack = false) {
+    const t=labels(), beta=ctx.featureState.betaMode;
+    const disabled=beta || ctx.billingMode==="unavailable" || ctx.STATIC;
+    const rule=pack && !ctx.STATIC ? (await ctx.api("/api/pricing/actions")).rules.find(r=>r.action==="call_second" && r.active) : null;
+    const state=ctx.me && !ctx.STATIC ? await ctx.api("/api/me") : null;
+    const sub=state?.subscription;
+    const active=sub && ["active","non-renewing"].includes(sub.status) && Date.parse(sub.expires)>Date.now();
+    const items=ctx.plans.filter(p=>(p.kind==="tokens")===pack).sort((a,b)=>a.amount-b.amount);
+    const tabs=[beta?"beta":"premium",beta?"beta/tokens":"tokens"].map((path,i)=>
+      !beta && !ctx.routeEnabled(path) ? "" : `<a class="btn ${Number(pack)===i?"":"secondary"}" href="#${path}">${t[i]}</a>`).join("");
+    const cards=items.map(p=>{
+      const count=p.cycleCount||p.months;
+      const monthly=p.cycleUnit!=="week" && !pack && count>1;
+      const title=pack?p.tokens+" "+t[2]:count+" "+t[p.cycleUnit==="week"?4:3];
+      return `<article class="plan ${p.recommended?"featured":""}">
+        <div class="deal">${p.recommended?t[17]:t[22]}</div><h2>${title}</h2>
+        <div class="price">${ctx.money(p.amount,p.currency)}</div>
+        ${monthly?`<p>${t[16]} ${ctx.money(Math.round(p.amount/count),p.currency)}</p>`:""}
+        <p>${pack?t[21]:t[12]+" "+p.tokens+" "+t[2]}</p>
+        ${p.name!==String(p.tokens) && !["annual","quarterly","monthly"].includes(p.id)?`<p>${ctx.esc(p.name)}</p>`:""}
+        ${p.benefits && p.benefits!=="Unlimited text chat\nPrivate characters"?`<p>${ctx.esc(p.benefits)}</p>`:""}
+        <button class="btn wide" data-action="${disabled?"interest":"checkout"}" data-plan="${ctx.esc(p.id)}" data-title="${t[9]}" data-summary="${beta?t[10]:t[20]}" ${ctx.STATIC?"disabled":""}>${disabled?t[8]:t[23]}</button>
+      </article>`;
+    }).join("");
+    return `<section class="shop-panel" translate="no"><div class="toolbar">${tabs}</div>
+      <h1>${t[Number(pack)]}</h1>
+      ${state?`<p>${t[13]} · ${state.balance} ${t[2]} ${active?" · "+t[14]+" "+ctx.date(sub.expires):""}</p>`:""}
+      <p class="subtitle">${t[pack?6:5]} ${rule?rule.cost+" "+t[2]+" / s":""}</p>
+      <div class="notice">${beta?t[7]:disabled?t[19]:t[24]}</div>
+      <div class="plans">${cards||t[15]}</div></section>
+      ${beta?`<section class="panel section"><h2 translate="no">${t[18]}</h2>${state?ctx.betaForm():`<div class="toolbar"><a class="btn" href="#register/beta">Create your account</a><a class="btn secondary" href="#login/beta">Log in</a></div>`}</section>`:""}`;
   }
 
   function orderTable(orders, admin = false) {

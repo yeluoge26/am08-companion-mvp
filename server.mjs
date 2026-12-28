@@ -12,6 +12,7 @@ import { createAccountRoutes } from "./account-routes.mjs";
 import { createConversationRoutes } from "./conversation-routes.mjs";
 import { createOrderRoutes } from "./order-routes.mjs";
 import { createApiRouter } from "./api-router.mjs";
+import { createCommerce } from "./commerce.mjs";
 import { createAdminRoutes } from "./admin-routes.mjs";
 import { createPerformance } from "./performance.mjs";
 import { brotliCompress, constants as compression } from "node:zlib";
@@ -556,7 +557,9 @@ function anonymousMe() {
 const performanceStats = createPerformance({ db, now, transaction, fail });
 performanceStats.prune();
 setInterval(() => performanceStats.prune(), 3600000).unref();
+const commerce = createCommerce({db,now,fail,management});
 const adminRoutes = createAdminRoutes({
+  commerce,
   partners,
   rbac,
   comments,
@@ -593,6 +596,7 @@ const adminRoutes = createAdminRoutes({
   performanceStats,
 });
 const authRoutes = createAuthRoutes({
+  commerce,
   partners,
   limit,
   clientIP,
@@ -697,6 +701,7 @@ const conversationRoutes = createConversationRoutes({
   handleChat,
 });
 const orderRoutes = createOrderRoutes({
+  commerce,
   fail,
   json,
   economy,
@@ -714,6 +719,7 @@ const orderRoutes = createOrderRoutes({
 });
 
 const { api } = createApiRouter({
+  commerce,
   partners,
   getSession,
   rbac,

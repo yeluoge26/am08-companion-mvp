@@ -70,6 +70,7 @@ window.createAdminUI = ({
     ratings: "content.read",
     feedback: "feedback.read",
     invites: "invites.read",
+    commerce: "metrics.read",
     metrics: "metrics.read",
     overview: "summary.read",
     users: "users.read",

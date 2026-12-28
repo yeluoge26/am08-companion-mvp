@@ -117,9 +117,18 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         member_page.wait_for_selector('.chat-layout')
         member_page.goto(origin+'/#create')
         member_page.wait_for_selector('[data-action="wizard-next"]')
-        order=post(req,'orders',{'plan':'monthly'},headers,201)['order']
+        visit=secrets.token_hex(16)
+        role=req.get(origin+'/api/characters').json()['characters'][0]['id']
+        for stage in ['visit','profile','chat','wall','shop','intent','intent']:
+            post(req,'commerce/event',dict(stage=stage,visitor=visit,cid=role,plan='monthly'),headers)
+        order=post(req,'orders',{'plan':'monthly','visit':visit},headers,201)['order']
         for _ in range(2):
             post(page.request,'admin/orders/'+order['id']+'/settle',{'reason':'local only'},staff)
+        def sales():return page.request.get(origin+'/api/admin/commerce',headers=staff).json()
+        report=sales()
+        assert report['money'][0]['gross']==order['amount'] and report['money'][0]['paid']==1
+        assert [r['ordered'] for r in report['funnel']][-2:]==[1,1]
+        assert report['characters'][0]['walls']==1 and report['plans'][0]['n']==1
         def summary():return portal.request.get(origin+'/api/partner/me').json()
         d=summary()
         assert d['channels'][0]['signups']==1 and len(d['entries'])==1
@@ -187,6 +196,7 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         assert all(inspect(c)['balances'][0]['total']==0 for c in [root,middle])
         assert summary()['marketing']['returns'][0]['earned']==0
         st=summary()['statement']['rows'][0]
+        assert sales()['money'][0]['refunds']==order['amount']
         assert st['closing']==-amount and st['settled']==amount and st['refunds']==-amount
         import hmac,hashlib,urllib.parse,json
         def launch(ref,tid=170):

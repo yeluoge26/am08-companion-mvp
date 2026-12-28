@@ -92,7 +92,29 @@
     offline = { ...offline, ...JSON.parse(localStorage.getItem("candy-offline-v2") || "{}") };
   } catch {}
 
+  const visit = (() => {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem("am08Journey") || "null");
+      if (saved && Date.now() - saved.at < 86400000) return saved.id;
+      const id = key();
+      sessionStorage.setItem("am08Journey", JSON.stringify({id,at:Date.now()}));
+      return id;
+    } catch { return key(); }
+  })();
+  const seen = new Set();
+  let tracking = Promise.resolve();
+  window.trackShop = (stage, cid, plan) => {
+    const tag = [stage,cid,plan].join("/");
+    if (STATIC || seen.has(tag)) return;
+    seen.add(tag);
+    const task=tracking.then(()=>api("/api/commerce/event",{
+      method:"POST",body:{visitor:visit,stage,cid,plan},signal:globalThis.AbortSignal?.timeout?.(4000)
+    }));
+    tracking=task.catch(()=>seen.delete(tag));
+    return stage==="intent"?task:tracking;
+  };
   async function api(url, options = {}) {
+    if (url === "/api/auth/register" || (url==="/api/orders" && options.method==="POST")) options.body = {...options.body,visit};
     if (STATIC) return localApi(url, options);
     const headers = {
       "Content-Type": "application/json",
@@ -189,7 +211,7 @@
     const [page, id] = route();
     const profileId = !STATIC && page === "profile" && id ? id : null;
     const squareRequest = !STATIC && squareRoutes.includes(page) ? squareKey(squareCategory(id)) : null;
-    const conversation = !STATIC && ["guest", "chat"].includes(page);
+    const conversation = !STATIC && ["guest", "chat","beta","tokens","premium"].includes(page);
     const catalog = conversation
       ? []
       : squareRequest

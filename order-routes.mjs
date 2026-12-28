@@ -1,4 +1,5 @@
 export function createOrderRoutes({
+  commerce,
   fail,
   json,
   economy,
@@ -58,6 +59,7 @@ export function createOrderRoutes({
           now(),
         );
         management.saveSnapshot(oid, plan);
+        commerce.order(body.visit,oid);
       });
       let checkoutUrl = null;
       if (process.env.CHECKOUT_URL) {

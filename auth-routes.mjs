@@ -1,4 +1,5 @@
 export function createAuthRoutes({
+  commerce,
   partners,
   limit,
   clientIP,
@@ -59,6 +60,7 @@ export function createAuthRoutes({
       });
       const user = one("SELECT * FROM users WHERE id=?", uid);
       const csrf = newSession(res, user);
+      if (route === "/api/auth/register") commerce.registered(body.visit);
       audit(uid, "account.created", uid);
       metrics.touch(uid);
       return json(res, 201, { user: safeUser(user), csrf });

@@ -35,12 +35,70 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
         page.click('#admin-login button')
         page.wait_for_selector('.admin-tabs')
         links=page.locator('.admin-tabs a').evaluate_all('xs=>xs.map(a=>a.hash)')
-        assert '#admin/metrics' in links
+        assert '#admin/metrics' in links and '#admin/commerce' in links
+        staff={'X-Admin-Context':'1','Origin':origin}
+        staff['X-CSRF-Token']=page.request.get(origin+'/api/admin/me',headers=staff).json()['csrf']
+        config=page.request.get(origin+'/api/admin/config',headers=staff).json()['config']
+        assert page.request.put(origin+'/api/admin/config',headers=staff,data={**config,'betaMode':True}).ok
+        shop=browser.new_page(locale='zh-CN',viewport={'width':390,'height':844})
+        shop.on('pageerror',lambda error:errors.append(str(error)))
+        shop.set_default_timeout(5000)
+        assert shop.request.get(origin+'/api/admin/commerce').status in (401,403)
+        shop.goto(origin+'/#beta')
+        shop.wait_for_selector('.shop-panel')
+        assert shop.locator('.shop-panel [data-action=interest]').count()==3
+        assert shop.locator('a[href="#register/beta"]').count()==1
+        shop.click('.shop-panel a[href="#beta/tokens"]')
+        shop.wait_for_selector('[data-plan="credits-300"]')
+        assert shop.evaluate('document.documentElement.scrollWidth<=innerWidth')
+        shop.click('[data-plan="credits-300"]')
+        shop.wait_for_selector('#modal[open]')
+        assert not shop.locator('[data-action=create-order]').count()
+        def sales():return page.request.get(origin+'/api/admin/commerce',headers=staff).json()
+        report=sales()
+        assert report['orders']==0 and report['money']==[] and report['plans'][0]['n']==1,report
+        assert report['funnel'][4]['total']==1 and report['funnel'][5]['ordered']==0
+        assert shop.request.post(origin+'/api/commerce/event',headers={'Origin':origin},data={'stage':'paid','visitor':'x'*32}).status==400
+        assert page.request.get(origin+'/api/admin/commerce?from=2020-01-01',headers=staff).status==400
+        shop.keyboard.press('Escape')
+        shop.click('a[href="#register/beta"]')
+        shop.fill('#auth-form [name=name]','Tester')
+        shop.fill('#auth-form [name=email]','buyer@example.test')
+        shop.fill('#auth-form [name=password]',secrets.token_urlsafe(24))
+        shop.check('#auth-form [name=adult]')
+        shop.click('#auth-form button[type=submit]')
+        shop.wait_for_selector('#beta-redeem')
+        assert shop.url.endswith('#beta') and sales()['registrations']==1
+        assert sales()['acquisition'][-1]['total']==1
+        assert sales()['acquisition'][-1]['ordered']==0
+        user={'Origin':origin,'X-CSRF-Token':shop.request.get(origin+'/api/me').json()['csrf']}
+        role=shop.request.get(origin+'/api/characters').json()['characters'][0]['id']
+        conversation=shop.request.post(origin+'/api/conversations',headers=user,data={'characterId':role}).json()['conversation']
+        # Exercise the quota UI without charging a provider or consuming production quota.
+        shop.route('**/api/conversations/*/messages',lambda r:r.fulfill(status=402,json={'error':'trial ended'}))
+        shop.goto(origin+'/#chat/'+conversation['id'])
+        shop.wait_for_selector('#entry-accept, #message-form textarea')
+        if shop.locator('#entry-accept').count():shop.click('#entry-accept')
+        shop.fill('#message-form textarea','Test')
+        shop.click('#message-form button')
+        shop.click('#modal a[href="#beta"]')
+        shop.wait_for_selector('.shop-panel')
+        for _ in range(30):
+            if any(x['id']==role and x['walls']==1 and x['opens']==1 for x in sales()['characters']):break
+            time.sleep(.1)
+        else:raise AssertionError('chat or quota event missing')
+        shop.close()
         assert '#admin/partners' in links and len(links)>=26
         for link in links:
             page.evaluate('hash=>location.hash=hash',link)
             try:
                 page.wait_for_selector('.admin-tabs a.active[href="'+link+'"]')
+                if link=='#admin/commerce':
+                    page.wait_for_selector('#commerce-search')
+                    assert '300' in page.inner_text('.admin-workspace')
+                    page.set_viewport_size({'width':390,'height':844})
+                    assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                    page.set_viewport_size({'width':1280,'height':800})
                 if link=='#admin/metrics':
                     assert '850 ms' in page.inner_text('#rum-results')
                     page.select_option('#rum-page','chat')
