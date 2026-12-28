@@ -1,6 +1,8 @@
+import {createAdminRoutes} from './admin-routes.mjs';
+import {createPerformance} from './performance.mjs';
 import {brotliCompress,constants as compression} from 'node:zlib';
 import {edgePurge} from './edge-purge.mjs';
-import {webBundles} from './web-bundles.mjs';
+import {createWebEntry} from './web-entry.mjs';
 import {createSquare} from './square.mjs';
 import { safetyReply } from './locale.mjs';
 import { withLocale, documentLocale, requestLocale, loadTranslations, roleTranslation, displayName, displayTags } from './locale.mjs';
@@ -128,7 +130,21 @@ function sessionCookie(req){return req.headers['x-admin-context']==='1'?'admin_s
 function getSession(req){const cookie=sessionCookie(req)+'=';const token=(req.headers.cookie||'').split(';').map(s=>s.trim()).find(s=>s.startsWith(cookie))?.slice(cookie.length);if(!token)return null;return one("SELECT sessions.*,users.email,users.name,users.role,users.created FROM sessions JOIN users ON users.id=sessions.user_id WHERE token=? AND expires>? AND NOT EXISTS(SELECT 1 FROM user_admin a WHERE a.user_id=users.id AND a.status='suspended') AND NOT EXISTS(SELECT 1 FROM staff_roles s WHERE s.user_id=users.id AND s.status='disabled')",hash(token),Date.now())}
 function authenticate(req){const session=getSession(req);if(!session)fail(401,'Please sign in');return {session,user:{id:session.user_id,email:session.email,name:session.name,role:session.role,created:session.created}}}
 function newSession(res,user,cookieName='sid'){const token=randomBytes(32).toString('hex'),csrf=randomBytes(24).toString('hex');run('INSERT INTO sessions VALUES(?,?,?,?)',hash(token),user.id,csrf,Date.now()+7*86400000);res.setHeader('Set-Cookie',`${cookieName}=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=604800${production?'; Secure':''}`);return csrf}
-function json(res,status,data){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'});res.end(JSON.stringify(data))}
+function json(res,status,data){
+ const body=JSON.stringify(data);
+ const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store'};
+ const req=res.req;
+ if(status===200&&req?.method==='GET'&&body.length>1000&&
+    /^\/api\/(?:square|admin\/metrics|characters\/[\w-]+(?:\/preview)?)(?:\?|$)/.test(req.url)&&
+    /(?:^|,)\s*br\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')){
+  return brotliCompress(body,{params:{[compression.BROTLI_PARAM_QUALITY]:3}},(err,bytes)=>{
+   if(res.destroyed)return;
+   res.writeHead(status,{...headers,Vary:'Accept-Encoding',...(!err?{'Content-Encoding':'br'}:{})});
+   res.end(err?body:bytes);
+  });
+ }
+ res.writeHead(status,headers);res.end(body);
+}
 async function readBody(req,max=65536){let size=0,chunks=[];for await(const chunk of req){size+=chunk.length;if(size>max)fail(413,'Request too large');chunks.push(chunk)}return Buffer.concat(chunks).toString('utf8')}
 function verifyMutation(req,session){if(req.headers.origin!==ORIGIN)fail(403,'Origin not allowed');if(session&&req.headers['x-csrf-token']!==session.csrf)fail(403,'Invalid CSRF token')}
 async function sendReset(email,token){const message={to:email,subject:'Reset your companion account password',text:`Reset your password within 15 minutes: ${ORIGIN}/#reset/${token}\nIf you did not request this, ignore this message.`};if(process.env.MAIL_MODE==='outbox'&&!production){const outbox=path.join(DATA,'outbox');fs.mkdirSync(outbox,{recursive:true,mode:0o700});fs.writeFileSync(path.join(outbox,id()+'.json'),JSON.stringify(message),{mode:0o600});return}if(!process.env.MAIL_WEBHOOK_URL||!process.env.MAIL_WEBHOOK_TOKEN)fail(503,'Email delivery is not configured');const destination=new URL(process.env.MAIL_WEBHOOK_URL);if(destination.protocol!=='https:')fail(503,'Email adapter requires HTTPS');const r=await fetch(destination,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+process.env.MAIL_WEBHOOK_TOKEN},body:JSON.stringify(message),signal:AbortSignal.timeout(10000)});if(!r.ok)fail(503,'Email delivery is temporarily unavailable')}
@@ -176,6 +192,10 @@ const tg=telegram({db,token:process.env.TELEGRAM_BOT_TOKEN,origin:ORIGIN,fail,vi
 if(process.env.TELEGRAM_BOT_TOKEN&&process.env.TELEGRAM_POLLING!=='false')void tg.poll();
 function publicPlans(){return {plans:management.plans(),billingMode:process.env.CHECKOUT_URL?'external':process.env.ALLOW_MANUAL_SETTLEMENT==='true'?'manual':'unavailable',recurring:false}}
 function anonymousMe(){return {user:null,csrf:null,modelEnabled:modelConfig().enabled}}
+const performanceStats=createPerformance({db,now,transaction,fail});
+performanceStats.prune();
+setInterval(()=>performanceStats.prune(),3600000).unref();
+const adminRoutes=createAdminRoutes({rbac,comments,previews,digitalHuman,catalogPreparation,characterImports,ageAccess,staffSecurity,feedback,safety,metrics,modelBudget,beta,relationships,economy,community,management,operations,modelConfig,grantOrder,transaction,one,all,run,text,now,id,audit,json,fail,DATA,catalog,performanceStats});
 async function api(req,res,url){const route=url.pathname,method=req.method,session=getSession(req);const isWrite=!['GET','HEAD'].includes(method);
   let accessActor=session?.user_id||null;
   if(route.startsWith('/api/admin/')||route==='/api/auth/admin-login')res.once('finish',()=>{try{rbac.logAccess(accessActor,accessActor?rbac.identity(accessActor)?.role:null,method,route,res.statusCode)}catch{console.error('Staff access audit failed')}});
@@ -193,7 +213,11 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
     const duplicate=transaction(()=>{if(one('SELECT id FROM webhook_events WHERE id=?',eventId))return true;const order=one('SELECT * FROM orders WHERE id=?',orderId);if(!order)fail(404,'Order not found');if(event.amount!==order.amount||event.currency!==order.currency)fail(400,'Payment amount or currency mismatch');if(order.status==='cancelled')fail(409,'Order cancelled');grantOrder(order,eventId);run('INSERT INTO webhook_events VALUES(?,?)',eventId,now());return false});return json(res,200,{received:true,duplicate});
   }
   if(isWrite)verifyMutation(req,session);
-  let body={};if(isWrite){if(!(req.headers['content-type']||'').startsWith('application/json'))fail(415,'JSON required');if(/^\/api\/(?:calls|voice-calls)\/[^/]+\/transcribe$/.test(route))authenticate(req);const raw=await readBody(req,/^\/api\/(?:calls|voice-calls)\/[^/]+\/transcribe$/.test(route)?2900000:['/api/admin/safety/import','/api/admin/safety/test'].includes(route)?1048576:65536);try{body=raw?JSON.parse(raw):{}}catch{fail(400,'Invalid JSON')}if(!body||Array.isArray(body)||typeof body!=='object')fail(400,'JSON object required')}
+  let body={};if(isWrite){if(!(req.headers['content-type']||'').startsWith('application/json'))fail(415,'JSON required');if(/^\/api\/(?:calls|voice-calls)\/[^/]+\/transcribe$/.test(route))authenticate(req);const raw=await readBody(req,route==='/api/performance'?2048:/^\/api\/(?:calls|voice-calls)\/[^/]+\/transcribe$/.test(route)?2900000:['/api/admin/safety/import','/api/admin/safety/test'].includes(route)?1048576:65536);try{body=raw?JSON.parse(raw):{}}catch{fail(400,'Invalid JSON')}if(!body||Array.isArray(body)||typeof body!=='object')fail(400,'JSON object required')}
+  if(route==='/api/performance'&&method==='POST'){
+   limit('rum:'+hash(clientIP(req)),600,60000);
+   return json(res,200,performanceStats.record(req,body));
+  }
   if(route.startsWith('/api/guest/'))return guestChat.handle(req,res,url,body);
   if(route==='/api/character-previews'&&method==='GET')return json(res,200,{previews:previews.published(session?{id:session.user_id}:null)});
   const commentMatch=route.match(/^\/api\/characters\/([^/]+)\/comments$/);if(commentMatch&&method==='GET')return json(res,200,comments.publicList(commentMatch[1],session?{id:session.user_id}:null,url.searchParams.get('page')||1));
@@ -335,101 +359,16 @@ async function api(req,res,url){const route=url.pathname,method=req.method,sessi
   if(route==='/api/orders'&&method==='POST'){if(operations.features().betaMode)fail(409,'Purchases are disabled during beta');if(!process.env.CHECKOUT_URL&&process.env.ALLOW_MANUAL_SETTLEMENT!=='true')fail(503,'Payments are not configured.');const key=text(req.headers['idempotency-key']||'',100);const existing=one('SELECT * FROM orders WHERE user_id=? AND request_key=?',user.id,key);if(existing){if(existing.plan!==body.plan)fail(409,'Idempotency key was used for a different plan');return json(res,200,{order:existing})}const plan=management.plan(body.plan);if(!plan||!plan.active)fail(400,'Unknown plan');if(body.planVersion!==undefined&&body.planVersion!==plan.version)fail(409,'Plan changed. Reload pricing and try again.');limit(`orders:${user.id}`,10,3600000);const oid=id();transaction(()=>{run('INSERT INTO orders VALUES(?,?,?,?,?,?,?,?)',oid,user.id,plan.id,plan.amount,plan.currency,'pending',key,now());management.saveSnapshot(oid,plan)});let checkoutUrl=null;if(process.env.CHECKOUT_URL){const destination=new URL(process.env.CHECKOUT_URL);if(destination.protocol!=='https:')fail(503,'Checkout configuration requires HTTPS');destination.searchParams.set('order_id',oid);checkoutUrl=destination.href}return json(res,201,{order:one('SELECT * FROM orders WHERE id=?',oid),checkoutUrl,notice:'Order created; no payment has been collected. Credits are allocated only after verified settlement.'})}
   if(/^\/api\/orders\/[^/]+\/cancel$/.test(route)&&method==='POST'){const oid=route.split('/')[3],order=one('SELECT * FROM orders WHERE id=? AND user_id=?',oid,user.id);if(!order)fail(404,'Order not found');if(order.status!=='pending')fail(409,'Only pending orders can be cancelled');run('UPDATE orders SET status=? WHERE id=?','cancelled',oid);return json(res,200,{ok:true})}
   if(route==='/api/subscription/cancel'&&method==='POST'){run('UPDATE subscriptions SET status=? WHERE user_id=?','non-renewing',user.id);audit(user.id,'subscription.non-renewing',user.id);return json(res,200,{ok:true,notice:'This MVP does not initiate recurring charges. Existing access continues until expiry.'})}
-  if(route.startsWith('/api/admin/')){
-    if(user.role!=='admin')fail(403,'Administrator access required');
-    const staff=rbac.authorize(user.id,method,route);user.staffRole=staff.role;user.permissions=staff.permissions;
-    if(route==='/api/admin/comments'&&method==='GET')return json(res,200,comments.queue(url.searchParams));
-    const commentReview=route.match(/^\/api\/admin\/comments\/([^/]+)(\/history)?$/);if(commentReview){if(method==='PATCH'&&!commentReview[2])return json(res,200,{comment:comments.review(user.id,commentReview[1],body)});if(method==='GET'&&commentReview[2])return json(res,200,{history:comments.history(commentReview[1])})}
-    if(route==='/api/admin/character-previews'&&method==='GET'){const rows=previews.list();if(!url.searchParams.has('page'))return json(res,200,{previews:rows});const page=Number(url.searchParams.get('page')),query=(url.searchParams.get('q')||'').toLowerCase(),status=url.searchParams.get('status')||'';if(!Number.isInteger(page)||page<1||page>10000)fail(400,'Invalid page');const filtered=rows.filter(r=>(!status||r.status===status)&&r.name.toLowerCase().includes(query));return json(res,200,{previews:filtered.slice((page-1)*20,page*20),total:filtered.length,page,pages:Math.max(1,Math.ceil(filtered.length/20))})}
-    const adminPreview=route.match(/^\/api\/admin\/character-previews\/([^/]+)(?:\/(review|history))?$/);if(adminPreview){if(method==='PUT'&&!adminPreview[2])return json(res,200,{preview:previews.save(user.id,adminPreview[1],body)});if(method==='POST'&&adminPreview[2]==='review'){if(!rbac.allowed(user.id,body.action==='submit'?'previews.write':'previews.review'))fail(403,'Staff permission required');return json(res,200,{preview:previews.transition(user.id,adminPreview[1],body)})}if(method==='GET'&&adminPreview[2]==='history')return json(res,200,{history:previews.history(adminPreview[1])})}
-    if(route==='/api/admin/asset-library'&&method==='GET'){const file=path.join(DATA,'cardland-public/report.json');return json(res,200,{report:fs.existsSync(file)?JSON.parse(fs.readFileSync(file,'utf8')):{},characters:catalog.map(c=>({id:c.id,name:c.name,gender:c.gender,style:c.style,video:!!c.video,settings:{sourceId:c.settings?.sourceId,orientation:c.settings?.orientation||'unspecified'}}))})}
-    if(route==='/api/admin/call-pool'&&method==='GET')return json(res,200,digitalHuman.report());
-    if(route==='/api/admin/call-pool'&&method==='PUT')return json(res,200,digitalHuman.saveConfig(user.id,body));
-    if(route==='/api/admin/catalog-preparation'&&method==='GET')return json(res,200,catalogPreparation.list(url));
-    if(/^\/api\/admin\/catalog-preparation\/[^/]+$/.test(route)&&method==='PATCH')return json(res,200,catalogPreparation.review(user.id,route.split('/').pop(),body));
-    if(route==='/api/admin/character-imports'&&method==='GET')return json(res,200,{characters:characterImports.list()});
-    if(/^\/api\/admin\/character-imports\/[^/]+$/.test(route)&&method==='PATCH')return json(res,200,characterImports.review(user.id,route.split('/').pop(),body));
-    if(route==='/api/admin/age-access'&&method==='GET')return json(res,200,{requests:ageAccess.queue()});
-    if(/^\/api\/admin\/age-access\/[^/]+$/.test(route)&&method==='PATCH')return json(res,200,ageAccess.review(user.id,route.split('/').pop(),body));
-    if(route==='/api/admin/content-ratings'&&method==='GET')return json(res,200,{characters:ageAccess.ratings()});
-    if(/^\/api\/admin\/content-ratings\/[^/]+$/.test(route)&&method==='PATCH')return json(res,200,ageAccess.classify(user.id,route.split('/').pop(),body));
-    if(/^\/api\/admin\/self\/mfa\/(status|setup|enable|disable)$/.test(route))return json(res,200,await staffSecurity.handle(user.id,route.split('/').pop(),body));
-    if(route==='/api/admin/feedback'&&method==='GET')return json(res,200,feedback.list(null,url.searchParams));
-    if(/^\/api\/admin\/feedback\/[^/]+$/.test(route)&&method==='PATCH')return json(res,200,{feedback:feedback.resolve(user.id,route.split('/').pop(),body)});
-    if(await rbac.handle(req,res,url,user,body))return;
-    if(await safety.handle(req,res,url,user,body))return;
-    if(route==='/api/admin/metrics'&&method==='GET'){const report=metrics.report(url.searchParams);return json(res,200,{...report,modelBudgetToday:modelBudget.totals(),inviteCohorts:beta.cohorts(report.range)})}
-    if(route==='/api/admin/relationship-rules'&&method==='GET')return json(res,200,{config:relationships.config()});
-    if(route==='/api/admin/relationship-rules'&&method==='PUT')return json(res,200,{config:relationships.saveConfig(body,user.id)});
-    if(route==='/api/admin/pricing-rules'&&method==='GET')return json(res,200,{rules:economy.rules()});
-    if(route==='/api/admin/pricing-rules'&&method==='PUT')return json(res,200,{rules:economy.saveRule(body,user.id)});
-    if(route==='/api/admin/reports'&&method==='GET')return json(res,200,community.queue(url.searchParams));
-    if(route==='/api/admin/appeals'&&method==='GET')return json(res,200,community.appeals(url.searchParams));
-    const reviewAppealRoute=route.match(/^\/api\/admin\/appeals\/([^/]+)\/resolve$/);
-    if(reviewAppealRoute&&method==='POST')return json(res,200,community.reviewAppeal(user.id,reviewAppealRoute[1],body,user.staffRole==='superadmin'));
-    const reportRoute=route.match(/^\/api\/admin\/reports\/([^/]+)(\/resolve)?$/);
-    if(reportRoute&&method==='GET'&&!reportRoute[2]){audit(user.id,'report.viewed',reportRoute[1]);return json(res,200,{report:community.detail(reportRoute[1])})}
-    if(reportRoute&&method==='POST'&&reportRoute[2])return json(res,200,{report:community.resolve(user.id,reportRoute[1],body)});
-    if(await beta.handle(req,res,url,user,body))return;
-    if(await management.handle(req,res,url,user,body))return;
-    if(route==='/api/admin/health'&&method==='GET'){let monitor=null;try{monitor=JSON.parse(fs.readFileSync(path.join(DATA,'health-status.json'),'utf8'))}catch{}return json(res,200,{mailConfigured:!!(process.env.MAIL_WEBHOOK_URL&&process.env.MAIL_WEBHOOK_TOKEN),trustedLoopbackProxy:process.env.TRUST_PROXY_LOOPBACK==='true',monitor,monitorStale:!monitor||Date.now()-Date.parse(monitor.checked)>600000,budget:modelBudget.totals()})}
-    if(route==='/api/admin/config'&&method==='GET')return json(res,200,{config:operations.config(),stats:operations.stats(),budgetUsage:modelBudget.totals(),providerConfigured:modelConfig().enabled});
-    if(route==='/api/admin/config'&&method==='PUT')return json(res,200,{config:operations.saveConfig(body,user.id)});
-    if(route==='/api/admin/summary'&&method==='GET')return json(res,200,{users:one('SELECT COUNT(*) AS n FROM users').n,characters:one('SELECT COUNT(*) AS n FROM characters').n,conversations:one('SELECT COUNT(*) AS n FROM conversations').n,pendingOrders:one("SELECT COUNT(*) AS n FROM orders WHERE status='pending'").n,modelEnabled:modelConfig().enabled});
-    if(route==='/api/admin/users'&&method==='GET')return json(res,200,{users:all('SELECT id,email,name,role,created,(SELECT COALESCE(SUM(delta),0) FROM ledger WHERE user_id=users.id) AS balance FROM users ORDER BY created DESC LIMIT 200').map(u=>({...u,chatAccess:operations.access(u.id)}))});
-    if(route==='/api/admin/orders'&&method==='GET')return json(res,200,{orders:all('SELECT orders.*,users.email FROM orders JOIN users ON users.id=orders.user_id ORDER BY orders.created DESC LIMIT 200')});
-    if(route==='/api/admin/audit'&&method==='GET')return json(res,200,{events:all('SELECT * FROM audit ORDER BY rowid DESC LIMIT 200')});
-    if(route==='/api/admin/credits'&&method==='POST'){const uid=text(body.userId,64),delta=Number(body.delta),reason=text(body.reason,200),key=text(req.headers['idempotency-key']||'',100);if(!Number.isSafeInteger(delta)||delta===0||Math.abs(delta)>100000)fail(400,'Invalid credit adjustment');const target=one('SELECT id,role FROM users WHERE id=?',uid);if(!target)fail(404,'User not found');if(target.role==='admin')fail(409,'Use staff management for employee accounts');const duplicate=transaction(()=>{const old=one('SELECT * FROM ledger WHERE external_key=?',`admin:${key}`);if(old){if(old.user_id!==uid||old.delta!==delta)fail(409,'Idempotency conflict');return true}const balance=economy.balance(uid).available;if(balance+delta<0)fail(409,'Balance cannot be negative');run('INSERT INTO ledger VALUES(?,?,?,?,?,?)',id(),uid,delta,reason,`admin:${key}`,now());audit(user.id,'credits.adjusted',uid,{delta,reason});return false});return json(res,200,{ok:true,duplicate})}
-    if(/^\/api\/admin\/orders\/[^/]+\/settle$/.test(route)&&method==='POST'){if(process.env.ALLOW_MANUAL_SETTLEMENT!=='true')fail(403,'Manual settlement is disabled');const oid=route.split('/')[4],reason=text(body.reason,200);const changed=transaction(()=>{const order=one('SELECT * FROM orders WHERE id=?',oid);if(!order)fail(404,'Order not found');if(order.status==='cancelled')fail(409,'Order cancelled');const changed=grantOrder(order,`manual:${user.id}`);if(changed)audit(user.id,'order.manually-settled',oid,{reason});return changed});return json(res,200,{ok:true,changed})}
-  }
+  if(route.startsWith('/api/admin/'))return adminRoutes(req,res,url,user,body);
   fail(404,'Endpoint not found');
 }
 
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.webp':'image/webp','.gif':'image/gif','.woff':'font/woff','.woff2':'font/woff2','.ttf':'font/ttf','.mp4':'video/mp4','.webm':'video/webm','.ico':'image/x-icon','.mp3':'audio/mpeg','.wav':'audio/wav','.ogg':'audio/ogg','.m4a':'audio/mp4'};
 function mime(file){if(MIME[path.extname(file)])return MIME[path.extname(file)];const fd=fs.openSync(file,'r'),b=Buffer.alloc(16);fs.readSync(fd,b,0,16,0);fs.closeSync(fd);if(b.toString('ascii',0,4)==='RIFF')return 'image/webp';if(b[0]===0xff&&b[1]===0xd8)return 'image/jpeg';if(b[0]===137&&b.toString('ascii',1,4)==='PNG')return 'image/png';if(b.toString('ascii',4,8)==='ftyp')return 'video/mp4';return 'application/octet-stream'}
-const web=webBundles(path.join(ROOT,'public'));
+const entry=createWebEntry({ROOT,fail,getSession,square,anonymousMe,operations,publicPlans,guestChat});
 function serve(req,res,url){
- if(!['GET','HEAD'].includes(req.method))fail(405,'Method not allowed');
- if(web.send(req,res,url.pathname))return;
- if(/^\/admin(?:\/.*|\.html)?$/.test(url.pathname)){
-  const body=fs.readFileSync(path.join(ROOT,'public/admin.html'),'utf8').replace(/\/locales\.js\?[^"]+/,web.adminConfig).replace(/\/i18n\.js\?[^"]+/,web.adminI18n);
-  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'});
-  return res.end(req.method==='HEAD'?'':body);
- }
- if(url.pathname==='/'||url.pathname==='/index.html'){
-  const lang=documentLocale(req);
-  let template='';
-  // Only guest-visible cards. No member data or account-specific pages in HTML.
-  if(req.method==='GET'&&!getSession(req)){
-   const cards=square.list(new URLSearchParams(),null);
-   const initial={'/api/me':anonymousMe(),'/api/features':operations.features(),'/api/plans':publicPlans()};
-   const encode=value=>JSON.stringify(value).replaceAll('<','\\u003c').replaceAll('&','\\u0026');
-   template='<template id="guest-square" data-language="'+lang+'" data-consent="'+Number(guestChat.hasSession(req))+'">'+encode(cards)+'</template>';
-   template+='<template id="guest-config">'+encode(initial)+'</template>';
-  }
-  const cold=template&&!/(?:^|;\s*)am08_locale=/.test(req.headers.cookie||'')&&
-   /(?:^|,)\s*br\s*(?:,|$)/i.test(req.headers['accept-encoding']||'')&&web.firstVisit(lang,template);
-  const html=cold?.html||web.entry(lang,template);
-  const hashes=web.earlyHash+(cold?' '+cold.hash:'');
-  res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy').replace("script-src 'self'", "script-src 'self' "+hashes));
-  if(cold){
-   brotliCompress(html,{params:{[compression.BROTLI_PARAM_QUALITY]:4}},(err,bytes)=>{
-    if(res.destroyed)return;
-    res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store','Vary':'Accept-Encoding',...(!err?{'Content-Encoding':'br'}:{})});
-    res.end(err?html:bytes);
-   });
-   return;
-  }
-  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'private, no-store'});
-  return res.end(req.method==='HEAD'?'':html)
- }
- if(['/telegram','/telegram/'].includes(url.pathname)){
-  const html=web.html.replace('<head>','<head><script src="https://telegram.org/js/telegram-web-app.js?59"></script><script defer src="/telegram.js?v=consent1"></script>');
-  res.removeHeader('X-Frame-Options');
-  res.setHeader('Content-Security-Policy',res.getHeader('Content-Security-Policy').replace("script-src 'self'", "script-src 'self' https://telegram.org").replace("frame-ancestors 'none'","frame-ancestors https://web.telegram.org https://*.web.telegram.org"));
-  res.writeHead(200,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store'});
-  return res.end(req.method==='HEAD'?'':html);
- }
+ if(['/', '/index.html','/telegram','/telegram/','/admin','/admin.html'].includes(url.pathname)||
+    url.pathname.startsWith('/admin/')||url.pathname.startsWith('/bundles/'))return entry(req,res,url);
  if(url.pathname.startsWith('/square-thumb/'))return square.serve(req,res,url.pathname);
  const viewer=getSession(req)?.user_id;
  const importMedia=url.pathname.match(/^\/admin-import-media\/([A-Za-z0-9_-]+)$/);

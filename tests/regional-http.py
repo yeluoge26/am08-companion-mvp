@@ -25,8 +25,9 @@ def get(job):
         with output_lock:
             print(json.dumps(dict(run=n,endpoint=label,id=mid,region=p['country'],city=p['city'],network=p['network'],status=a.get('statusCode'),times=a.get('timings'),edge=headers.get('cf-ray','').split('-')[-1],cache=headers.get('cf-cache-status'))),flush=True)
 html=request('https://'+host+'/').decode()
-main=re.findall(r'<script defer src="(/bundles/\w+\.js)"',html)[-1]
+scripts=re.findall(r'<script defer src="(/bundles/\w+\.js)"',html)
 card=json.loads(request('https://'+host+'/api/square'))['characters'][0]
-urls={'home':'/','main':main,'image':card['small'],'profile':'/api/characters/'+card['id'],'session':'/api/guest/session','preview':'/api/characters/'+card['id']+'/preview'}
+urls={'home':'/','image':card['small'],'profile':'/api/characters/'+card['id'],'session':'/api/guest/session','preview':'/api/characters/'+card['id']+'/preview'}
+if scripts: urls['main']=scripts[-1]
 with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
     list(pool.map(get,[(i,item) for i in range(5) for item in urls.items()]))

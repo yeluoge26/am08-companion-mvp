@@ -41,7 +41,7 @@ export function webBundles(dir){
  const app=read('app.js');
  const section=(a,b)=>app.slice(app.indexOf(a),app.indexOf(b,app.indexOf(a)+1));
  const common=[app.slice(0,app.indexOf('function faq(')),read('site-entry.js'),read('password-ui.js'),read('h5.js'),read('telegram.js'),sources.studio.split('async function page')[0]].join('\n');
- sources.chat+=section('async function chat(','function recovery(')+section('function accessText(','async function render(')+section('function anniversaryRow(','function legal(');
+ sources.chat+=section('async function chat(','function recovery(')+section('function accessText(','async function render(')+read('relationship-ui.js');
  const adminSource=admin.map(read).join('\n');
  const [base,system]=readFileSync(join(dir,'locales.js'),'utf8').split('window.AM08System=');
  const dictionaries=JSON.parse(base.slice(base.indexOf('=')+1).trim().replace(/;$/,''));

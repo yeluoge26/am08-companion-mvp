@@ -1,0 +1,13 @@
+#rum{margin:20px 0;min-width:0}
+#rum h2{margin:0 auto 0 0}
+#rum select{width:auto;min-height:42px}
+#rum .rum-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:18px 0}
+#rum article{margin:0;background:linear-gradient(130deg,#2e2234,#191820);padding:18px}
+#rum h3{font-size:26px;margin:12px 0 2px}
+#rum progress{width:100%;height:9px;accent-color:#f94c87}
+#rum article div,#rum small{color:#c1b9ce;font-size:13px}
+#rum td{min-width:140px;white-space:nowrap;line-height:1.6}
+#rum td:first-child{position:sticky;left:0;background:#1b1721;min-width:108px}
+#rum .table-wrap{overflow:auto;max-height:480px}
+#rum th{position:sticky;top:0;background:#271f30;z-index:1}
+@media(max-width:700px){#rum .rum-cards{gap:6px}#rum article{padding:10px 7px;font-size:12px}#rum h3{font-size:18px}#rum article div{font-size:11px}#rum .toolbar{flex-wrap:wrap}#rum h2{flex-basis:100%}}

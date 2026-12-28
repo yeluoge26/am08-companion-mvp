@@ -49,7 +49,8 @@ export function createManagement({db,transaction,audit,fail,now,id,text,json,ope
  async function handle(req,res,url,user,body){
   const route=url.pathname,method=req.method,q=(url.searchParams.get('q')||'').slice(0,200),status=url.searchParams.get('status')||'';
   if(route==='/api/admin/users'&&method==='GET'){
-   const list=pageRows(url,"SELECT u.id,u.email,u.name,u.role,u.created,COALESCE(a.status,'active') status,COALESCE(a.version,1) version,(SELECT COALESCE(SUM(delta),0) FROM ledger WHERE user_id=u.id) balance FROM users u LEFT JOIN user_admin a ON a.user_id=u.id WHERE (u.role='user' OR ?=1) AND (u.email LIKE ? OR u.name LIKE ?) AND (?='' OR COALESCE(a.status,'active')=?) ORDER BY u.created DESC",[Number(user.staffRole==='superadmin'),'%'+q+'%','%'+q+'%',status,status]);return json(res,200,{...list,rows:undefined,users:list.rows.map(u=>({...u,chatAccess:operations.access(u.id)}))}),true;
+   const list=pageRows(url,"SELECT u.id,u.email,u.name,u.role,u.created,COALESCE(a.status,'active') status,COALESCE(a.version,1) version,(SELECT COALESCE(SUM(delta),0) FROM ledger WHERE user_id=u.id) balance FROM users u LEFT JOIN user_admin a ON a.user_id=u.id WHERE (u.role='user' OR ?=1) AND (u.email LIKE ? OR u.name LIKE ?) AND (?='' OR COALESCE(a.status,'active')=?) ORDER BY u.created DESC",[Number(user.staffRole==='superadmin'),'%'+q+'%','%'+q+'%',status,status]);const access=operations.accessMany(list.rows.map(u=>u.id));
+   return json(res,200,{...list,rows:undefined,users:list.rows.map(u=>({...u,chatAccess:access.get(u.id)}))}),true;
   }
   const um=route.match(/^\/api\/admin\/users\/([^/]+)(\/sessions)?$/);
   if(um){const uid=um[1],u=one('SELECT id,email,name,role,created FROM users WHERE id=?',uid);if(!u)fail(404,'User not found');if(u.role==='admin'&&user.staffRole!=='superadmin')fail(403,'Staff permission required');if(u.role==='admin'&&method!=='GET')fail(409,'Use staff management for employee accounts');

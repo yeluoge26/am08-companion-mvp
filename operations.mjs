@@ -40,14 +40,34 @@ export function createOperations({db,transaction,audit,fail,now}) {
   return run('UPDATE relationship_memories SET summary=?,revision=revision+1,updated=? WHERE user_id=? AND character_id=? AND revision=? AND enabled=1',summary.slice(0,2000),now(),uid,cid,revision).changes===1;
  }
  function memoryState(uid,cid){return {memory:characterMemory(uid,cid),globalEnabled:config().memoryEnabled,accountEnabled:memory(uid).enabled}}
+ function accessMany(ids){
+  const result=new Map();
+  if(!ids.length)return result;
+  const c=config(),modelEnabled=modelConfig().enabled,at=Date.now();
+  const rows=db.prepare(`SELECT u.value AS uid,s.status,s.expires,
+    count(*) FILTER (WHERE r.status='completed') AS used,
+    count(*) FILTER (WHERE r.status='pending') AS reserved
+    FROM json_each(?) u
+    LEFT JOIN subscriptions s ON s.user_id=u.value
+    LEFT JOIN chat_runs r ON r.user_id=u.value AND r.trial=1 AND r.status IN ('pending','completed')
+    GROUP BY u.value`).all(JSON.stringify([...new Set(ids)]));
+  for(const {uid,status,expires,used,reserved} of rows){
+   const subscribed=['active','non-renewing'].includes(status)&&Date.parse(expires)>at;
+   result.set(uid,accessState(c,modelEnabled,subscribed,expires,used,reserved));
+  }
+  return result;
+ }
+ function accessState(c,modelEnabled,subscribed,expires,used,reserved){
+  return {subscribed,expires:subscribed?expires:null,limit:c.freeMessageLimit,used,remaining:Math.max(0,c.freeMessageLimit-used-reserved),unlimited:subscribed||!c.quotaEnabled,allowed:subscribed||!c.quotaEnabled||used+reserved<c.freeMessageLimit,chatEnabled:c.chatEnabled&&modelEnabled,streamEnabled:c.streamEnabled,memoryEnabled:c.memoryEnabled};
+ }
  function access(uid){
   const c=config(),sub=one('SELECT * FROM subscriptions WHERE user_id=?',uid);
   const subscribed=!!(sub&&['active','non-renewing'].includes(sub.status)&&Date.parse(sub.expires)>Date.now());
   const used=one("SELECT COUNT(*) n FROM chat_runs WHERE user_id=? AND trial=1 AND status='completed'",uid).n;
   const reserved=one("SELECT COUNT(*) n FROM chat_runs WHERE user_id=? AND trial=1 AND status='pending'",uid).n;
-  return {subscribed,expires:subscribed?sub.expires:null,limit:c.freeMessageLimit,used,remaining:Math.max(0,c.freeMessageLimit-used-reserved),unlimited:subscribed||!c.quotaEnabled,allowed:subscribed||!c.quotaEnabled||used+reserved<c.freeMessageLimit,chatEnabled:c.chatEnabled&&modelConfig().enabled,streamEnabled:c.streamEnabled,memoryEnabled:c.memoryEnabled};
+  return accessState(c,modelConfig().enabled,subscribed,sub?.expires,used,reserved);
  }
  function stats(){return {completed:one("SELECT COUNT(*) n FROM chat_runs WHERE status='completed'").n,failed:one("SELECT COUNT(*) n FROM chat_runs WHERE status='failed'").n,pending:one("SELECT COUNT(*) n FROM chat_runs WHERE status='pending'").n,memoryUsers:one("SELECT COUNT(DISTINCT user_id) n FROM relationship_memories WHERE summary<>'' AND enabled=1").n,inputTokens:one("SELECT COALESCE(SUM(json_extract(usage,'$.input_tokens')),0) n FROM chat_runs").n,outputTokens:one("SELECT COALESCE(SUM(json_extract(usage,'$.output_tokens')),0) n FROM chat_runs").n}}
  function features(){const c=config();return {betaMode:c.betaMode,features:{...defaultFeatures,...c.features,...(c.betaMode?{premium:false,wallet:false}:{})}}}
- return {features,config,saveConfig,memory,saveMemory,characterMemory,saveCharacterMemory,rememberCharacter,memoryState,access,stats};
+ return {features,config,saveConfig,memory,saveMemory,characterMemory,saveCharacterMemory,rememberCharacter,memoryState,access,accessMany,stats};
 }
