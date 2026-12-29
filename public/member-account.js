@@ -1,7 +1,7 @@
 window["member-account"] = function (ctx) {
   function auth(register) {
     const [,target,role]=ctx.route();
-    const next=target==="beta"?"/beta":target==="profile" && role?"/profile/"+encodeURIComponent(role):"";
+    const next=target==="redeem"?"/redeem":target==="beta"?"/beta":target==="profile" && role?"/profile/"+encodeURIComponent(role):"";
     return `<div class="auth panel"><a class="brand" href="#home">AM08<span> Companion</span></a><h1>${register ? "Create your account" : "Welcome back"}</h1><div class="tabs"><a href="#login${next}" class="${!register ? "active" : ""}">Log in</a><a href="#register${next}" class="${register ? "active" : ""}">Sign up</a></div>${ctx.STATIC ? '<div class="notice">This is an offline demo. No real account is created and no password is stored.</div>' : ""}<form id="auth-form" class="stack" data-register="${register}">${register ? '<label class="form-field">Name<input name="name" autocomplete="nickname" required maxlength="60"></label>' : ""}<label class="form-field">Email<input type="email" name="email" autocomplete="email" required></label><label class="form-field">Password<input name="password" type="password" autocomplete="${register ? "new-password" : "current-password"}" minlength="${ctx.STATIC ? "1" : "12"}" maxlength="128" required><small>${ctx.STATIC ? "Use any demo value; it will not be saved." : "At least 12 characters."}</small></label>${register ? '<label class="checkline"><input type="checkbox" name="adult" required><span>I am at least 18 and agree to the <a class="pink" href="#legal">terms and privacy notice</a>.</span></label>' : ""}<p class="form-error" role="alert"></p><button class="btn wide" type="submit">${ctx.STATIC ? "Enter offline demo" : register ? "Create account" : "Log in"}</button></form><p class="muted tiny" style="margin-top:20px">${ctx.STATIC ? "Browser-local demo data is separate from MVP accounts." : "Need account recovery? Contact the deployment operator. Email recovery is not configured in this build."}</p></div>`;
   }
   function create() {
@@ -109,6 +109,62 @@ window["member-account"] = function (ctx) {
       ko:"회원 혜택|포인트 상점|포인트|개월|주|회원 텍스트 채팅은 공정 사용 및 서비스 용량 제한이 적용됩니다.|포인트에는 회원권이 없습니다. 영상은 통화 전 표시된 요율로 연결 시간만큼 차감됩니다.|베타 가격입니다. 결제나 자동 갱신은 없습니다.|관심 있어요|관심 등록 완료|주문이나 결제는 없습니다. 초대 코드를 사용하세요.|주문 확인|지급|잔액|유효 기간|상품 없음|월 평균|추천|초대 코드 사용|결제가 중지되어 주문이 생성되지 않습니다.|선택이 기록되었습니다. 주문이나 결제는 없습니다.|포인트는 플랫폼에서만 사용 가능합니다.|요금제|구매 확인|자동 갱신 없음"
     }[window.CandyI18n.locale.slice(0,2)]).split("|");
   }
+  const payText=()=>({
+    zh:"卡密兑换|没有 USDT 也可以用卡密。输入已购买的卡密，核对商品后兑换。|核对商品|确认兑换|兑换成功，权益已到账|卡密无效、未激活、已过期或已使用|登录后兑换|转账前请核对主网、地址和准确金额。仅支持指定网络的 USDT，超时或金额不符请联系客服，切勿重复转账。|核验到账|等待链上确认|已到账|与订单不符，请核对交易|有效至|仅兑换已激活卡密，不自动续费。|我的兑换与收款记录|确认使用此网络|支付",
+    en:"Redeem prepaid code|No USDT required. Enter a purchased code and review the product.|Review|Redeem|Benefits applied|Invalid, inactive, expired or used code|Sign in to redeem|Verify the mainnet, address and exact USDT amount. If late or incorrect, contact support. Do not pay twice.|Verify|Pending confirmation|Confirmed|Transfer mismatch|Valid until|Activated codes only. No automatic renewal.|Payment history|Confirm network|Pay",
+    vi:"Đổi mã trả trước|Không cần USDT. Nhập mã đã mua và kiểm tra gói.|Kiểm tra|Xác nhận|Đã nhận|Mã không hợp lệ hoặc không khả dụng|Đăng nhập để đổi|Kiểm tra mạng, địa chỉ và số USDT. Nếu trễ hoặc sai, liên hệ hỗ trợ. Không gửi lại.|Xác minh|Chờ xác nhận|Đã nhận|Không khớp|Hạn|Chỉ mã đã kích hoạt. Không tự gia hạn.|Lịch sử|Xác nhận mạng|Thanh toán",
+    ja:"プリペイドコード|USDT不要。購入済みコードを入力し商品を確認してください。|確認|交換|付与しました|利用できないコードです|ログインして交換|ネットワーク・アドレス・金額を確認。期限切れや誤りはサポートへ。再送金しないでください。|照合|確認待ち|入金済み|不一致|期限|有効なコードのみ。自動更新なし。|履歴|ネットワーク確認|支払い",
+    ko:"선불 코드|USDT 없이 구매한 코드를 입력하고 상품을 확인하세요.|확인|사용|지급 완료|사용 불가 코드|로그인 후 사용|네트워크, 주소 및 금액을 확인하세요. 지연 또는 오류 시 고객센터에 문의하세요. 재송금하지 마세요.|조회|확인 중|입금 완료|불일치|기한|활성 코드만 사용 가능. 자동 갱신 없음.|내역|네트워크 확인|결제"
+  }[window.CandyI18n.locale.slice(0,2)]).split("|");
+  window.redeemLabel=()=>payText()[0];
+  window.redeemPage=async()=>{
+    const orders=ctx.me?(await ctx.api("/api/payments")).orders.filter(o=>o.method==="card"):[];
+    return paymentPanel({orders},false);
+  };
+  const payment=body=>ctx.api("/api/payments",{method:"POST",body});
+  document.addEventListener("submit",async e=>{
+    const f=e.target;
+    if(!f.matches(".pay-flow"))return;
+    e.preventDefault();
+    const t=payText(),button=f.querySelector("button.btn"),err=f.querySelector("[role=alert]");
+    button.disabled=true;
+    try{
+      const b=Object.fromEntries(new FormData(f));
+      if(b.action==="preview"){
+        const {plan,tail,expires}=await payment(b);
+        const unit=plan.cycleUnit==="week"?4:3;
+        const summary=plan.kind==="tokens"?labels()[1]:plan.cycleCount+" "+labels()[unit];
+        ctx.modal(t[0],`<section translate="no"><h3>${ctx.esc(plan.name)} · ${summary}</h3><p>${plan.tokens} ${labels()[2]}</p><p>•••• ${ctx.esc(tail)} · ${t[12]} ${ctx.date(expires)}</p><button class="btn wide" id="confirm-prepaid">${t[3]}</button><p role="alert"></p></section>`);
+        f.reset();
+        const confirm=document.querySelector("#confirm-prepaid");
+        confirm.onclick=async()=>{
+          confirm.disabled=true;
+          try{
+            await payment({action:"redeem",code:b.code,tail});
+            document.querySelector("#modal").close();
+            ctx.toast(t[4]);await ctx.render();
+          }catch{confirm.nextElementSibling.textContent=t[5];}
+        };
+      }else if(b.action==="invoice"){
+        await payment({...b,amount:Number(b.amount),planVersion:Number(b.planVersion)});
+        await ctx.render();
+      }else{
+        const result=await payment(b);
+        if(result.status==="confirmed"){ctx.toast(t[10]);await ctx.render();}
+        else err.textContent=t[result.status==="pending"?9:11];
+      }
+    }catch(ex){err.textContent=f.elements.action.value==="preview"?t[5]:ex.message;}
+    finally{button.disabled=false;}
+  });
+  function paymentPanel(d,beta){
+    const t=payText(),i=d.invoice;
+    return `<section class="panel" translate="no"><h2>${t[0]}</h2><p>${t[1]}</p>
+      ${ctx.me?`<form class="pay-flow stack"><input type="hidden" name="action" value="preview"><input type="password" name="code" autocomplete="off" aria-label="${t[0]}" required maxlength="64"><button class="btn">${t[2]}</button><span role="alert"></span></form>`:`<a class="btn" href="#login/redeem">${t[6]}</a>`}
+      ${i?`<form class="pay-flow stack"><h3>${i.chain} · ${(i.units/1e6).toFixed(2)} USDT</h3><p>${t[7]}</p><p>${t[12]} ${new Date(i.expires).toLocaleString()}</p>
+        ${Date.parse(i.expires)>Date.now()?`<input readonly value="${ctx.esc(i.address)}">`:""}
+        <input type="hidden" name="action" value="verify"><input type="hidden" name="oid" value="${ctx.esc(i.oid)}"><input name="tx" placeholder="TXID" required maxlength="66"><button class="btn">${t[8]}</button><span role="alert"></span></form>`:""}
+      ${d.orders?.length?`<details><summary>${t[14]}</summary>${d.orders.map(o=>`<p>${ctx.esc(o.method)} · ${ctx.esc(o.plan)} · ${ctx.esc(o.status)} · ${ctx.date(o.created)}</p>`).join("")}</details>`:""}</section>`;
+  }
   async function tokenStore() { return premium(true); }
   async function premium(pack = false) {
     const t=labels(), beta=ctx.featureState.betaMode;
@@ -117,6 +173,9 @@ window["member-account"] = function (ctx) {
     const state=ctx.me && !ctx.STATIC ? await ctx.api("/api/me") : null;
     const {offers}=state?await ctx.api("/api/offers"):{offers:[]};
     const promo=promoCopy();
+    const pay=state?await ctx.api("/api/payments"):{};
+    const chains=(pay.networks||[]).filter(n=>n.remaining>0);
+    const pt=payText();
     const sub=state?.subscription;
     const active=sub && ["active","non-renewing"].includes(sub.status) && Date.parse(sub.expires)>Date.now();
     const items=ctx.plans.filter(p=>(p.kind==="tokens")===pack).sort((a,b)=>a.amount-b.amount);
@@ -136,6 +195,11 @@ window["member-account"] = function (ctx) {
         <p>${pack?t[21]:t[12]+" "+p.tokens+" "+t[2]}</p>
         ${p.name!==String(p.tokens) && !["annual","quarterly","monthly"].includes(p.id)?`<p>${ctx.esc(p.name)}</p>`:""}
         ${p.benefits && p.benefits!=="Unlimited text chat\nPrivate characters"?`<p>${ctx.esc(p.benefits)}</p>`:""}
+        ${!pay.invoice && chains.length && p.currency==="USD"?`<form class="pay-flow stack">
+          <input type="hidden" name="action" value="invoice"><input type="hidden" name="plan" value="${ctx.esc(p.id)}">
+          <input type="hidden" name="amount" value="${due}"><input type="hidden" name="planVersion" value="${p.version}"><input type="hidden" name="promotion" value="${offer?.id||""}">
+          <select required name="chain"><option value="">${pt[15]}</option>${chains.map(n=>`<option value="${n.chain}">${n.chain} · USDT</option>`).join("")}</select>
+          <button class="btn">${pt[16]} ${(due/100).toFixed(2)} USDT</button><span role="alert"></span></form>`:""}
         <button class="btn wide" data-action="${disabled?"interest":"checkout"}" data-plan="${ctx.esc(p.id)}" data-promotion="${offer?.id||""}" data-amount="${due}" data-title="${t[9]}" data-summary="${beta?t[10]:t[20]}" ${ctx.STATIC?"disabled":""}>${disabled?t[8]:t[23]}</button>
       </article>`;
     }).join("");
@@ -143,7 +207,8 @@ window["member-account"] = function (ctx) {
       <h1>${t[Number(pack)]}</h1>
       ${state?`<p>${t[13]} · ${state.balance} ${t[2]} ${active?" · "+t[14]+" "+ctx.date(sub.expires):""}</p>`:""}
       <p class="subtitle">${t[pack?6:5]} ${rule?rule.cost+" "+t[2]+" / s":""}</p>
-      <div class="notice">${beta?t[7]:disabled?t[19]:t[24]}</div>
+      ${ctx.STATIC?"":paymentPanel(pay,beta)}
+      <div class="notice">${chains.length?pt[7]:beta?pt[13]:disabled?t[19]:t[24]}</div>
       ${state?`<form id="claim-promo" class="toolbar"><input aria-label="${promo[0]}" placeholder="${promo[0]}" name="code" required maxlength="32"><button class="btn secondary" type="submit">${promo[1]}</button><span role="alert"></span></form>`:""}
       <div class="plans">${cards||t[15]}</div></section>
       ${beta?`<section class="panel section"><h2 translate="no">${t[18]}</h2>${state?ctx.betaForm():`<div class="toolbar"><a class="btn" href="#register/beta">Create your account</a><a class="btn secondary" href="#login/beta">Log in</a></div>`}</section>`:""}`;

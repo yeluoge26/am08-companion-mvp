@@ -38,7 +38,7 @@ window["member-router"] = function (ctx) {
         const key = ctx.squareRoutes.includes(page) ? ctx.squareKey(ctx.squareCategory(arg)) : null;
         const direct = page === "profile" && arg && ctx.singleProfile && arg !== ctx.singleProfile;
         const needList =
-          !["guest", "chat","beta","tokens","premium"].includes(page) &&
+          !["guest", "chat","beta","tokens","premium","redeem"].includes(page) &&
           !key &&
           ctx.singleProfile &&
           !direct &&
@@ -129,6 +129,9 @@ window["member-router"] = function (ctx) {
             return;
           }
           content = await GuestChatUI.page(arg, guestData);
+          break;
+        case "redeem":
+          content=ctx.STATIC?"":await window.redeemPage();
           break;
         case "beta":
           content = await ctx.premium(arg === "tokens");

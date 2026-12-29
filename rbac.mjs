@@ -6,6 +6,7 @@ export const STAFF_ROLES={
  support:['calls.read','feedback.read','feedback.write','users.read','users.sessions','orders.read','orders.note','orders.cancel']
 };
 const ROUTES=[
+ ['GET',/^\/api\/admin\/payments$/,'orders.finance'],['POST',/^\/api\/admin\/payments$/,'orders.finance'],
  ['GET',/^\/api\/admin\/marketing$/,'metrics.read'],['POST',/^\/api\/admin\/marketing$/,'marketing.write'],
  ['GET',/^\/api\/admin\/partners$/,'partners.read'],['POST',/^\/api\/admin\/partners$/,'partners.settle'],
  ['GET',/^\/api\/admin\/comments(?:\/[^/]+\/history)?$/,'comments.read'],['PATCH',/^\/api\/admin\/comments\/[^/]+$/,'comments.review'],

@@ -114,7 +114,7 @@
     return stage==="intent"?task:tracking;
   };
   async function api(url, options = {}) {
-    if (url === "/api/auth/register" || (url==="/api/orders" && options.method==="POST")) options.body = {...options.body,visit};
+    if (url === "/api/auth/register" || (["/api/orders","/api/payments"].includes(url) && options.method==="POST")) options.body = {...options.body,visit};
     if (STATIC) return localApi(url, options);
     const headers = {
       "Content-Type": "application/json",
@@ -211,7 +211,7 @@
     const [page, id] = route();
     const profileId = !STATIC && page === "profile" && id ? id : null;
     const squareRequest = !STATIC && squareRoutes.includes(page) ? squareKey(squareCategory(id)) : null;
-    const conversation = !STATIC && ["guest", "chat","beta","tokens","premium"].includes(page);
+    const conversation = !STATIC && ["guest", "chat","beta","tokens","premium","redeem"].includes(page);
     const catalog = conversation
       ? []
       : squareRequest

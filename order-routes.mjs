@@ -1,4 +1,5 @@
 export function createOrderRoutes({
+  payments,
   marketing,
   commerce,
   fail,
@@ -17,6 +18,10 @@ export function createOrderRoutes({
   audit,
 }) {
   return async function orderRoutes(req, res, url, route, method, session, body, user, access) {
+    if(route==="/api/payments"&&["GET","POST"].includes(method)){
+      if(user.role!=="user")fail(403,"Members only");
+      return json(res,200,await payments.handle(user.id,method==="POST"?body:null));
+    }
     if(route==="/api/offers"){
       if(user.role!=="user") fail(403,"Members only");
       if(method==="GET")return json(res,200,{offers:marketing.offers(user.id)});

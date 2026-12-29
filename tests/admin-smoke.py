@@ -12,7 +12,8 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
     env=dict(os.environ,DATA_DIR=data,PUBLIC_ORIGIN=origin,PORT=port,HOST='127.0.0.1',
              ADMIN_EMAIL='test@example.test',ADMIN_PASSWORD=password,TELEGRAM_POLLING='false',
              TRUST_PROXY_LOOPBACK='true',RUM_EDGE_PROXY='192.0.2.1',CF_API_TOKEN='')
-    p=subprocess.Popen(['node','server.mjs'],env=env)
+    env.update(USDT_TRON_ADDRESSES='',USDT_ETHEREUM_ADDRESSES='0x'+'42'*20,USDT_ETHEREUM_RPC='https://test.invalid')
+    p=subprocess.Popen(['node','--import','./tests/receipt-fixture.mjs','server.mjs'],env=env)
     try:
         browser=pw.chromium.launch(channel='chrome',headless=True)
         page=browser.new_page(locale='zh-CN')
@@ -122,6 +123,51 @@ with TemporaryDirectory() as data, sync_playwright() as pw:
             if any(x['id']==role and x['walls']==1 and x['opens']==1 for x in sales()['characters']):break
             time.sleep(.1)
         else:raise AssertionError('chat or quota event missing')
+        page.click('[href="#admin/payments"]')
+        page.select_option('.payment-admin [name=plan]','credits-300')
+        page.click('[value=issue]')
+        page.wait_for_selector('.payment-admin textarea:not([hidden])')
+        cid,code=page.locator('.payment-admin textarea').input_value().split()
+        assert shop.request.post(origin+'/api/payments',data=dict(action='preview',code=code),headers=user).status==400
+        page.reload()
+        page.wait_for_selector('[name=sale]')
+        page.fill('[name=sale]','OFFLINE-TEST-1')
+        page.click('[value=activate]')
+        page.wait_for_selector('[name=sale]',state='detached')
+        assert shop.request.get(origin+'/api/admin/payments').status==403
+        before=shop.request.get(origin+'/api/me').json()['balance']
+        shop.goto(origin+'/#redeem')
+        shop.wait_for_selector('.shop-panel',state='detached')
+        shop.wait_for_selector('.pay-flow [name=code]')
+        assert not shop.locator('[name=chain], [name=tx]').count()
+        shop.fill('.pay-flow [name=code]',code)
+        shop.click('.pay-flow button.btn')
+        shop.click('#confirm-prepaid')
+        shop.wait_for_selector('#confirm-prepaid',state='hidden')
+        assert shop.request.get(origin+'/api/me').json()['balance']==before+300
+        assert shop.request.post(origin+'/api/payments',data=dict(action='redeem',code=code,tail=code.replace('-','')[-6:]),headers=user).json()['duplicate']
+        assert shop.request.get(origin+'/api/me').json()['balance']==before+300
+        assert shop.request.post(origin+'/api/payments',data=dict(action='invoice',chain='tron',plan='monthly'),headers=user).status==409
+        def pay(data):
+            response=shop.request.post(origin+'/api/payments',data=data,headers=user)
+            assert response.ok,response.status
+            return response.json()
+        def finance(data):
+            response=page.request.post(origin+'/api/admin/payments',data=data,headers=staff)
+            assert response.ok,response.status
+            return response.json()
+        membership=finance(dict(action='issue',plan='monthly',count=1,days=30))['cards'][0]
+        finance(dict(action='activate',id=membership['id'],sale='OFFLINE-TEST-2'))
+        preview=pay(dict(action='preview',code=membership['code']))
+        pay(dict(action='redeem',code=membership['code'],tail=preview['tail']))
+        me=shop.request.get(origin+'/api/me').json()
+        assert me['balance']==before+400 and me['subscription']['status']=='active'
+        invoice=pay(dict(action='invoice',chain='ethereum',plan='credits-300',planVersion=1,amount=299))
+        assert invoice['units']==2990000 and invoice['chain']=='ethereum'
+        assert pay(dict(action='verify',oid=invoice['oid'],tx='3'*64))['status']=='confirmed'
+        assert shop.request.get(origin+'/api/me').json()['balance']==before+700
+        assert all(x['remaining']==0 for x in shop.request.get(origin+'/api/payments').json()['networks'])
+        assert sales()['money'][0]['gross']==1597
         shop.close()
         assert '#admin/partners' in links and len(links)>=26
         for link in links:

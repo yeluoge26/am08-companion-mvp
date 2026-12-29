@@ -60,6 +60,7 @@ window["member-layout"] = function (ctx) {
         .$(".sidebar-bottom")
         .insertAdjacentHTML("afterbegin", '<a class="navlink" href="#beta">View subscription plans</a><a class="navlink" href="#beta/tokens">Token store</a>');
     }
+    if(!ctx.STATIC)ctx.$(".sidebar-bottom").insertAdjacentHTML("afterbegin",`<a class="navlink" href="#redeem" translate="no">${window.redeemLabel()}</a>`);
     document.body.classList.remove("mobile-menu");
     ctx.wire();
     window.CandyI18n.apply();

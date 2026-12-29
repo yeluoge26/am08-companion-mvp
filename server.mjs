@@ -13,6 +13,7 @@ import { createConversationRoutes } from "./conversation-routes.mjs";
 import { createOrderRoutes } from "./order-routes.mjs";
 import { createApiRouter } from "./api-router.mjs";
 import { createRecall } from "./telegram-recall.mjs";
+import { createPayments } from "./payments.mjs";
 import { createMarketing } from "./marketing.mjs";
 import { createCommerce } from "./commerce.mjs";
 import { createAdminRoutes } from "./admin-routes.mjs";
@@ -324,6 +325,7 @@ async function sendReset(email, token) {
   if (!r.ok) fail(503, "Email delivery is temporarily unavailable");
 }
 function grantOrder(order, eventKey) {
+  if(one("SELECT 1 FROM usdt_invoices WHERE oid=?",order.id))fail(409,"USDT requires chain confirmation");
   return management.grant(order, eventKey);
 }
 
@@ -569,7 +571,10 @@ marketing.queue();
 setInterval(()=>recall.tick().catch(()=>console.warn("Recall worker unavailable")),60000).unref();
 setInterval(()=>{try {marketing.queue();} catch {console.warn("Recall queue unavailable");}},3600000).unref();
 const commerce = createCommerce({db,now,fail,management});
+const payments=createPayments({db,one,all,run,now,id,fail,audit,transaction,management,marketing,commerce,limit});
+setInterval(()=>payments.tick().catch(()=>console.warn("USDT checks unavailable")),30000).unref();
 const adminRoutes = createAdminRoutes({
+  payments,
   marketing,
   commerce,
   partners,
@@ -714,6 +719,7 @@ const conversationRoutes = createConversationRoutes({
   handleChat,
 });
 const orderRoutes = createOrderRoutes({
+  payments,
   marketing,
   commerce,
   fail,

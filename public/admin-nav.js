@@ -30,7 +30,7 @@ const adminLabels = {
     "commerce marketing metrics overview users feedback invites",
     "characters previews comments preparation imports assets growth",
     "calls chat",
-    "orders plans pricing partners",
+    "orders payments plans pricing partners",
     "reports appeals safety hits age ratings",
     "staff audit",
   ];
@@ -45,6 +45,7 @@ const adminLabels = {
   const labels = () => (copy[window.CandyI18n.locale] || copy.en).split("|");
   window.adminNav = (current, permissions, can) => {
     const t = labels();
+    adminLabels.payments=window.paymentLabels()[0];
     adminLabels.marketing = window.promoLabels()[0];
     adminLabels.commerce = window.commerceText()[0];
     adminLabels.partners = t[8];
