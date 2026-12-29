@@ -122,7 +122,7 @@ export function createApiRouter({
       if (/^\/api\/(?:calls|voice-calls)\/[^/]+\/transcribe$/.test(route)) authenticate(req);
       const raw = await readBody(
         req,
-        route === "/api/performance"
+        route === "/api/payments" ? 2850000 : route === "/api/performance"
           ? 2048
           : /^\/api\/(?:calls|voice-calls)\/[^/]+\/transcribe$/.test(route)
             ? 2900000

@@ -110,8 +110,8 @@ window["member-account"] = function (ctx) {
     }[window.CandyI18n.locale.slice(0,2)]).split("|");
   }
   const payText=()=>({
-    zh:"卡密兑换|没有 USDT 也可以用卡密。输入已购买的卡密，核对商品后兑换。|核对商品|确认兑换|兑换成功，权益已到账|卡密无效、未激活、已过期或已使用|登录后兑换|转账前请核对主网、地址和准确金额。仅支持指定网络的 USDT，超时或金额不符请联系客服，切勿重复转账。|核验到账|等待链上确认|已到账|与订单不符，请核对交易|有效至|仅兑换已激活卡密，不自动续费。|我的兑换与收款记录|确认使用此网络|支付",
-    en:"Redeem prepaid code|No USDT required. Enter a purchased code and review the product.|Review|Redeem|Benefits applied|Invalid, inactive, expired or used code|Sign in to redeem|Verify the mainnet, address and exact USDT amount. If late or incorrect, contact support. Do not pay twice.|Verify|Pending confirmation|Confirmed|Transfer mismatch|Valid until|Activated codes only. No automatic renewal.|Payment history|Confirm network|Pay",
+    zh:"卡密兑换|没有 USDT 也可以用卡密。输入已购买的卡密，核对商品后兑换。|核对商品|确认兑换|兑换成功，权益已到账|卡密无效、未激活、已过期或已使用|登录后兑换|转账前请核对网络、地址和准确金额。仅支持指定网络的 USDT，超时或金额不符请联系客服，切勿重复转账。|核验到账|等待链上确认|已到账|与订单不符，请核对交易|有效至|仅兑换已激活卡密，不自动续费。|我的兑换与收款记录|确认使用此网络|支付",
+    en:"Redeem prepaid code|No USDT required. Enter a purchased code and review the product.|Review|Redeem|Benefits applied|Invalid, inactive, expired or used code|Sign in to redeem|Verify the network, address and exact USDT amount. If late or incorrect, contact support. Do not pay twice.|Verify|Pending confirmation|Confirmed|Transfer mismatch|Valid until|Activated codes only. No automatic renewal.|Payment history|Confirm network|Pay",
     vi:"Đổi mã trả trước|Không cần USDT. Nhập mã đã mua và kiểm tra gói.|Kiểm tra|Xác nhận|Đã nhận|Mã không hợp lệ hoặc không khả dụng|Đăng nhập để đổi|Kiểm tra mạng, địa chỉ và số USDT. Nếu trễ hoặc sai, liên hệ hỗ trợ. Không gửi lại.|Xác minh|Chờ xác nhận|Đã nhận|Không khớp|Hạn|Chỉ mã đã kích hoạt. Không tự gia hạn.|Lịch sử|Xác nhận mạng|Thanh toán",
     ja:"プリペイドコード|USDT不要。購入済みコードを入力し商品を確認してください。|確認|交換|付与しました|利用できないコードです|ログインして交換|ネットワーク・アドレス・金額を確認。期限切れや誤りはサポートへ。再送金しないでください。|照合|確認待ち|入金済み|不一致|期限|有効なコードのみ。自動更新なし。|履歴|ネットワーク確認|支払い",
     ko:"선불 코드|USDT 없이 구매한 코드를 입력하고 상품을 확인하세요.|확인|사용|지급 완료|사용 불가 코드|로그인 후 사용|네트워크, 주소 및 금액을 확인하세요. 지연 또는 오류 시 고객센터에 문의하세요. 재송금하지 마세요.|조회|확인 중|입금 완료|불일치|기한|활성 코드만 사용 가능. 자동 갱신 없음.|내역|네트워크 확인|결제"
@@ -156,14 +156,81 @@ window["member-account"] = function (ctx) {
     }catch(ex){err.textContent=f.elements.action.value==="preview"?t[5]:ex.message;}
     finally{button.disabled=false;}
   });
+  const receiptText=()=>({
+    zh:"已付款，未到账|上传付款截图|已提交核查|请按订单显示的两位小数准确转账，尾数优惠最多 0.09 USDT。|复制|截图只用于查找交易，以链上确认为准。|请上传不超过 2 MB 的付款截图",
+    en:"Paid but not credited|Upload receipt|Submitted for review|Send the exact two-decimal amount shown. Discount up to 0.09 USDT.|Copy|Images only help locate transactions. On-chain confirmation required.|Upload an image up to 2 MB",
+    ja:"支払い済み・未反映|画像を送信|確認中|小数点以下2桁まで表示額どおりに送金してください。最大0.09 USDT割引。|コピー|画像は検索用です。チェーン上の確認が必要です。|画像は2 MBまで",
+    ko:"결제 후 미반영|영수증 전송|검토 중|표시된 소수점 두 자리 금액으로 송금하세요. 최대 0.09 USDT 할인.|복사|이미지는 조회용입니다. 온체인 확인이 필요합니다.|2 MB 이하 이미지",
+    vi:"Đã trả nhưng chưa nhận|Gửi ảnh biên lai|Đang kiểm tra|Chuyển đúng số tiền hai chữ số thập phân. Giảm tối đa 0,09 USDT.|Sao chép|Ảnh chỉ hỗ trợ tra cứu. Cần xác nhận trên chuỗi.|Ảnh tối đa 2 MB"
+  }[window.CandyI18n.locale.slice(0,2)]).split("|");
+  const receiptForm=oid=>`<details><summary>${receiptText()[0]}</summary><form class="stack" data-receipt="${ctx.esc(oid)}">
+    <small>${receiptText()[5]}</small><input type="file" accept="image/jpeg,image/png,image/webp" required>
+    <button class="btn">${receiptText()[1]}</button><span role="status"></span></form></details>`;
+  document.addEventListener("click",async e=>{
+    const b=e.target.closest("[data-pay-copy]");
+    if(b)try{await navigator.clipboard.writeText(b.dataset.payCopy);b.textContent="✓";}catch{b.textContent=b.dataset.payCopy;}
+  });
+  document.addEventListener("submit",async e=>{
+    const f=e.target;
+    if(!f.matches("[data-receipt]"))return;
+    e.preventDefault();
+    const file=f.querySelector("input").files[0],btn=f.querySelector("button"),status=f.querySelector("[role=status]");
+    if(!file||file.size>2097152){status.textContent=receiptText()[6];return;}
+    btn.disabled=true;
+    try{
+      const image=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(file);});
+      const res=await payment({action:"receipt",oid:f.dataset.receipt,image});
+      status.textContent=res.status==="paid"?payText()[10]:receiptText()[2];
+      f.reset();
+      if(res.status==="paid")await ctx.render();
+    }catch(err){status.textContent=err.message;btn.disabled=false;}
+  });
+  let qrReady;
+  if(!customElements.get("payment-qr"))customElements.define("payment-qr",class extends HTMLElement{
+    connectedCallback(){
+      const poll=async()=>{
+        if(!this.isConnected)return;
+        try{
+          const d=await ctx.api("/api/payments");
+          if(!this.isConnected)return;
+          if(d.invoice?.oid!==this.dataset.oid || Date.now()>=Number(this.dataset.until)){
+            if(d.orders.some(o=>o.id===this.dataset.oid&&o.status==="paid"))ctx.toast(payText()[10]);
+            this.replaceChildren();
+            await ctx.render();
+            return;
+          }
+        }catch{}
+        this.timer=setTimeout(poll,5000);
+      };
+      this.timer=setTimeout(poll,5000);
+      qrReady??=new Promise((resolve,reject)=>{
+        if(window.qrcode)return resolve();
+        const s=document.createElement("script");
+        s.src="/qr-vendor.js?v=1";s.onload=resolve;s.onerror=reject;document.head.append(s);
+      });
+      qrReady.then(()=>{
+        const qr=window.qrcode(0,"M");
+        qr.addData(this.dataset.address);qr.make();
+        const n=qr.getModuleCount(),c=document.createElement("canvas");
+        c.width=c.height=(n+8)*6;c.style.maxWidth="100%";
+        const g=c.getContext("2d");
+        g.fillStyle="white";g.fillRect(0,0,c.width,c.height);
+        g.fillStyle="black";
+        for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))g.fillRect((x+4)*6,(y+4)*6,6,6);
+        this.replaceChildren(c);
+        requestAnimationFrame(()=>{if(this.isConnected)c.scrollIntoView({block:"center",behavior:"instant"});});
+      }).catch(()=>{qrReady=null;});
+    }
+    disconnectedCallback(){clearTimeout(this.timer);}
+  });
   function paymentPanel(d,beta){
     const t=payText(),i=d.invoice;
     return `<section class="panel" translate="no"><h2>${t[0]}</h2><p>${t[1]}</p>
       ${ctx.me?`<form class="pay-flow stack"><input type="hidden" name="action" value="preview"><input type="password" name="code" autocomplete="off" aria-label="${t[0]}" required maxlength="64"><button class="btn">${t[2]}</button><span role="alert"></span></form>`:`<a class="btn" href="#login/redeem">${t[6]}</a>`}
-      ${i?`<form class="pay-flow stack"><h3>${i.chain} · ${(i.units/1e6).toFixed(2)} USDT</h3><p>${t[7]}</p><p>${t[12]} ${new Date(i.expires).toLocaleString()}</p>
+      ${i?.network?`<article class="panel stack"><h3>TESTNET · ${ctx.esc(i.network)} · ${(i.units/1e6).toFixed(2)} TEST USDT</h3><code>ID · ${ctx.esc(i.oid)}</code><button data-pay-copy="${(i.units/1e6).toFixed(2)}">${receiptText()[4]} · ${(i.units/1e6).toFixed(2)}</button><p>${t[7]}</p><small style="overflow-wrap:anywhere">Token · ${ctx.esc(i.token)}</small><p>${t[12]} ${new Date(i.expires).toLocaleString()}</p><payment-qr data-address="${ctx.esc(i.address)}" data-oid="${ctx.esc(i.oid)}" data-until="${Date.parse(i.expires)}"></payment-qr><code style="overflow-wrap:anywhere">${ctx.esc(i.address)}</code><button data-pay-copy="${ctx.esc(i.address)}">${receiptText()[4]}</button><p role="status">${t[9]}</p>${receiptForm(i.oid)}</article>`:i?`<form class="pay-flow stack"><h3>${i.chain} · ${(i.units/1e6).toFixed(2)} USDT</h3><p>${t[7]}</p><p>${t[12]} ${new Date(i.expires).toLocaleString()}</p>
         ${Date.parse(i.expires)>Date.now()?`<input readonly value="${ctx.esc(i.address)}">`:""}
         <input type="hidden" name="action" value="verify"><input type="hidden" name="oid" value="${ctx.esc(i.oid)}"><input name="tx" placeholder="TXID" required maxlength="66"><button class="btn">${t[8]}</button><span role="alert"></span></form>`:""}
-      ${d.orders?.length?`<details><summary>${t[14]}</summary>${d.orders.map(o=>`<p>${ctx.esc(o.method)} · ${ctx.esc(o.plan)} · ${ctx.esc(o.status)} · ${ctx.date(o.created)}</p>`).join("")}</details>`:""}</section>`;
+      ${d.orders?.length?`<details><summary>${t[14]}</summary>${d.orders.map(o=>`<p>${ctx.esc(o.method)} · ${ctx.esc(o.plan)} · ${ctx.esc(o.status)} · ${ctx.date(o.created)}${o.pooled?` · ${(o.units/1e6).toFixed(2)} USDT · ${ctx.esc(o.id)}`:""}</p>${o.pooled&&o.status==="pending"&&i?.oid!==o.id?receiptForm(o.id):""}`).join("")}</details>`:""}</section>`;
   }
   async function tokenStore() { return premium(true); }
   async function premium(pack = false) {
@@ -198,7 +265,7 @@ window["member-account"] = function (ctx) {
         ${!pay.invoice && chains.length && p.currency==="USD"?`<form class="pay-flow stack">
           <input type="hidden" name="action" value="invoice"><input type="hidden" name="plan" value="${ctx.esc(p.id)}">
           <input type="hidden" name="amount" value="${due}"><input type="hidden" name="planVersion" value="${p.version}"><input type="hidden" name="promotion" value="${offer?.id||""}">
-          <select required name="chain"><option value="">${pt[15]}</option>${chains.map(n=>`<option value="${n.chain}">${n.chain} · USDT</option>`).join("")}</select>
+          ${chains.some(n=>n.automatic)?`<small>${receiptText()[3]}</small>`:""}<select required name="chain"><option value="">${pt[15]}</option>${chains.map(n=>`<option value="${n.chain}">${n.automatic?"TESTNET · "+ctx.esc(n.network):n.chain} · USDT</option>`).join("")}</select>
           <button class="btn">${pt[16]} ${(due/100).toFixed(2)} USDT</button><span role="alert"></span></form>`:""}
         <button class="btn wide" data-action="${disabled?"interest":"checkout"}" data-plan="${ctx.esc(p.id)}" data-promotion="${offer?.id||""}" data-amount="${due}" data-title="${t[9]}" data-summary="${beta?t[10]:t[20]}" ${ctx.STATIC?"disabled":""}>${disabled?t[8]:t[23]}</button>
       </article>`;

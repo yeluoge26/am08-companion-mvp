@@ -1,7 +1,10 @@
 import {randomBytes,createHash} from "node:crypto";
+
+import {chainLedger} from "./chain-ledger.mjs";
 import {createReader} from "./usdt-reader.mjs";
 
-export function createPayments({db,one,all,run,id,now,transaction,fail,audit,management,marketing,commerce,limit,reader=createReader()}){
+export function createPayments({db,one,all,run,id,now,transaction,fail,audit,management,marketing,commerce,limit,wallet,reader=createReader()}){
+  const disabled=process.env.NODE_ENV==="production";
   db.exec(`
     CREATE TABLE IF NOT EXISTS prepaid_cards(
       id TEXT PRIMARY KEY,digest TEXT UNIQUE NOT NULL,tail TEXT NOT NULL,terms TEXT NOT NULL,
@@ -11,18 +14,34 @@ export function createPayments({db,one,all,run,id,now,transaction,fail,audit,man
     CREATE TABLE IF NOT EXISTS usdt_invoices(
       oid TEXT PRIMARY KEY REFERENCES orders(id),chain TEXT NOT NULL,address TEXT NOT NULL,
       hex TEXT NOT NULL,units INTEGER NOT NULL,created TEXT NOT NULL,expires TEXT NOT NULL,
-      tx TEXT,verified TEXT,UNIQUE(chain,hex),UNIQUE(chain,tx));
+      tx TEXT,verified TEXT,UNIQUE(chain,tx));
   `);
+  // Older databases constrained each address to one invoice. Preserve all receipts.
+  if(/unique\s*\(chain,\s*hex\)/i.test(one("SELECT sql FROM sqlite_master WHERE name='usdt_invoices'").sql)){
+    transaction(()=>db.exec(`
+      ALTER TABLE usdt_invoices RENAME TO previous_invoices;
+      CREATE TABLE usdt_invoices(oid TEXT PRIMARY KEY REFERENCES orders(id),chain TEXT NOT NULL,address TEXT NOT NULL,
+        hex TEXT NOT NULL,units INTEGER NOT NULL,created TEXT NOT NULL,expires TEXT NOT NULL,tx TEXT,verified TEXT,UNIQUE(chain,tx));
+      INSERT INTO usdt_invoices SELECT * FROM previous_invoices;
+      DROP TABLE previous_invoices;`));
+  }
+  const ledger=chainLedger({db,one,all,run,now,transaction,management,audit,wallet,fail,id,limit});
   const lookup=code=>one("SELECT * FROM prepaid_cards WHERE digest=?",createHash("sha256").update(String(code||"").replace(/[\s-]/g,"").toUpperCase()).digest("hex"));
-  const pool=chain=>reader.networks[chain]?.addresses.filter(a=>!one("SELECT 1 FROM usdt_invoices WHERE chain=? AND hex=?",chain,a.hex))||[];
-  const networks=()=>Object.entries(reader.networks).map(([chain,n])=>({chain,status:n.status,remaining:pool(chain).length}));
-  const pending=uid=>one(`SELECT i.*,o.status,o.plan FROM usdt_invoices i JOIN orders o ON o.id=i.oid WHERE o.user_id=? AND o.status='pending' ORDER BY i.created DESC LIMIT 1`,uid);
-  const orders=uid=>all(`SELECT o.id,o.plan,o.amount,o.currency,o.status,o.created,coalesce(i.chain,'card') method
+  const pool=chain=>chain==="tron"?[]:reader.networks[chain]?.addresses.filter(a=>!one("SELECT 1 FROM usdt_invoices WHERE chain=? AND hex=?",chain,a.hex))||[];
+  const networks=()=>disabled?[]:wallet?Object.entries(wallet).map(([chain,n])=>({chain,network:n.network,token:n.token,status:"configured",automatic:true,remaining:ledger.addresses(chain).filter(a=>a.enabled).length})):Object.entries(reader.networks).map(([chain,n])=>({chain,status:n.status,remaining:pool(chain).length}));
+  const pending=uid=>one(`SELECT i.*,j.network,j.token,o.status,o.plan FROM usdt_invoices i LEFT JOIN pool_orders po ON po.oid=i.oid LEFT JOIN pool_addresses j ON j.pid=po.pid JOIN orders o ON o.id=i.oid WHERE o.user_id=? AND o.status='pending' AND (po.oid IS NULL OR i.expires>?) ORDER BY i.created DESC LIMIT 1`,uid,now());
+  const orders=uid=>all(`SELECT o.id,o.plan,o.amount,o.currency,o.status,o.created,i.units,EXISTS(SELECT 1 FROM pool_orders p WHERE p.oid=i.oid) pooled,coalesce(i.chain,'card') method
     FROM orders o LEFT JOIN usdt_invoices i ON i.oid=o.id LEFT JOIN prepaid_cards c ON c.oid=o.id
     WHERE o.user_id=? AND (i.oid IS NOT NULL OR c.oid IS NOT NULL) ORDER BY o.created DESC LIMIT 10`,uid);
-  function admin(actor,b){
-    if(!b)return {plans:management.plans(),networks:networks(),
-      cards:all("SELECT id,tail,json_extract(terms,'$.id') plan,state,sale,expires,oid FROM prepaid_cards ORDER BY rowid DESC LIMIT 200"),
+  function admin(actor,b,superadmin=false){
+    if(disabled&&["import","toggle","approve","reject","previewReceipt"].includes(b?.action))fail(503,"USDT disabled");
+    if(["import","toggle"].includes(b?.action)){
+      if(!superadmin)fail(403,"Superadmin required");
+      return ledger.configure(actor,b);
+    }
+    if(["approve","reject","previewReceipt"].includes(b?.action))return ledger.review(actor,b);
+    if(!b)return {usdtDisabled:disabled,plans:management.plans(),networks:networks(),
+      ...ledger.report(),canManage:superadmin,cards:all("SELECT id,tail,json_extract(terms,'$.id') plan,state,sale,expires,oid FROM prepaid_cards ORDER BY rowid DESC LIMIT 200"),
       invoices:all("SELECT i.oid,i.chain,i.units,i.tx,i.created,i.expires,i.verified,o.status FROM usdt_invoices i JOIN orders o ON o.id=i.oid ORDER BY i.rowid DESC LIMIT 100")};
     return transaction(()=>{
       if(b.action==="issue"){
@@ -80,13 +99,16 @@ export function createPayments({db,one,all,run,id,now,transaction,fail,audit,man
     return transaction(()=>{
       if(pending(uid))fail(409,"Finish your pending transfer first");
       const p=typeof b.plan==="string"&&management.plan(b.plan);
-      const a=["tron","ethereum"].includes(b.chain)&&pool(b.chain)[0];
+      const auto=wallet&&Object.hasOwn(wallet,b.chain);
+      const a=auto||(!wallet&&["tron","ethereum"].includes(b.chain)&&pool(b.chain)[0]);
       if(!a||!p?.active||p.currency!=="USD"||p.version!==b.planVersion)fail(409,"Network or product unavailable");
       const price=marketing.apply(uid,p,b);
-      if(price.amount!==b.amount)fail(409,"Price changed");
-      const oid=makeOrder(uid,price,"usdt:"+id(),b.visit);
+      if(!Number.isSafeInteger(price.amount*10000)||price.amount<=0||price.amount!==b.amount)fail(409,"Price changed");
+      const dest=auto?ledger.allocate(b.chain,price.amount):a;
+      const oid=makeOrder(uid,auto?{...price,amount:dest.units/10000}:price,"usdt:"+id(),b.visit);
+      if(auto)run("INSERT INTO pool_orders VALUES(?,?,?)",oid,dest.pid,price.amount);
       run("INSERT INTO usdt_invoices(oid,chain,address,hex,units,created,expires) VALUES(?,?,?,?,?,?,?)",
-        oid,b.chain,a.address,a.hex,price.amount*10000,now(),new Date(Date.parse(now())+1800000).toISOString());
+        oid,b.chain,dest.address,dest.hex,auto?dest.units:price.amount*10000,now(),new Date(Date.parse(now())+(auto?900000:1800000)).toISOString());
       audit(uid,"usdt.invoice",oid,{chain:b.chain});
       return pending(uid);
     });
@@ -116,12 +138,14 @@ export function createPayments({db,one,all,run,id,now,transaction,fail,audit,man
     });
   }
   async function handle(uid,b){
-    if(!b)return {networks:networks(),invoice:pending(uid),orders:orders(uid)};
+    if(!b)return {networks:networks(),invoice:disabled?null:pending(uid),orders:orders(uid)};
+    if(disabled&&["invoice","receipt","verify"].includes(b.action))fail(503,"USDT disabled");
+    if(b.action==="receipt")return ledger.claim(uid,b);
     if(b.action==="invoice")return invoice(uid,b);
     if(b.action==="verify"){
       limit("verify:"+uid,8,60000);
       const i=pending(uid),tx=String(b.tx||"").trim().toLowerCase().replace(/^0x/,"");
-      if(!i||i.oid!==b.oid||!/^[a-f0-9]{64}$/.test(tx))fail(400,"Invalid transaction");
+      if(wallet||!i||i.oid!==b.oid||!/^[a-f0-9]{64}$/.test(tx))fail(400,"Invalid transaction");
       run("INSERT OR REPLACE INTO usdt_checks VALUES(?,?,?)",i.oid,tx,now());
       return verify(i,tx);
     }
@@ -129,12 +153,13 @@ export function createPayments({db,one,all,run,id,now,transaction,fail,audit,man
   }
   let busy=false;
   async function tick(){
-    if(busy)return;
+    if(disabled||busy)return;
     busy=true;
     try{
+      await ledger.tick();
       const at=now();
       run(`UPDATE orders SET status='cancelled' WHERE status='pending' AND id IN
-        (SELECT oid FROM usdt_invoices WHERE julianday(?)>julianday(expires)+1 AND oid NOT IN (SELECT oid FROM usdt_checks))`,at);
+        (SELECT oid FROM usdt_invoices WHERE julianday(?)>julianday(expires)+1 AND oid NOT IN (SELECT oid FROM pool_orders) AND oid NOT IN (SELECT oid FROM usdt_checks))`,at);
       const due=all(`SELECT i.*,c.tx submitted FROM usdt_checks c JOIN usdt_invoices i ON i.oid=c.oid
         JOIN orders o ON c.oid=o.id WHERE o.status='pending' AND julianday(?)<=julianday(i.expires)+1
         ORDER BY c.updated LIMIT 8`,at);

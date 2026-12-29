@@ -78,6 +78,12 @@ const PORT = Number(process.env.PORT || 4180),
 const ORIGIN = process.env.PUBLIC_ORIGIN || `http://127.0.0.1:${PORT}`;
 if (production && !ORIGIN.startsWith("https://")) throw Error("Production requires HTTPS PUBLIC_ORIGIN");
 const DATA = path.resolve(process.env.DATA_DIR || path.join(ROOT, "data"));
+const lab=process.env.AM08_CHAIN_LAB==="1";
+const labRoot=path.join(ROOT,"data","chain-lab");
+const labDir=process.env.AM08_LOCAL_TRE?path.dirname(DATA):labRoot;
+if(lab && labDir!==labRoot && (path.dirname(labDir)!==labRoot||!/^local-[a-zA-Z0-9]+$/.test(path.basename(labDir))))throw Error("Invalid sandbox path");
+if(lab && (production||HOST!=="127.0.0.1"||ORIGIN!=="http://127.0.0.1:"+PORT||DATA!==path.join(labDir,"sandbox")))throw Error("Testnet requires isolated loopback sandbox");
+if(!lab && DATA.startsWith(labRoot+path.sep))throw Error("Testnet sandbox only");
 loadTranslations(DATA);
 fs.mkdirSync(DATA, { recursive: true, mode: 0o700 });
 const db = new DatabaseSync(path.join(DATA, "app.sqlite"));
@@ -571,8 +577,9 @@ marketing.queue();
 setInterval(()=>recall.tick().catch(()=>console.warn("Recall worker unavailable")),60000).unref();
 setInterval(()=>{try {marketing.queue();} catch {console.warn("Recall queue unavailable");}},3600000).unref();
 const commerce = createCommerce({db,now,fail,management});
-const payments=createPayments({db,one,all,run,now,id,fail,audit,transaction,management,marketing,commerce,limit});
-setInterval(()=>payments.tick().catch(()=>console.warn("USDT checks unavailable")),30000).unref();
+const wallet=lab?await (await import("./chain-wallet.mjs")).labWallet():null;
+const payments=createPayments({wallet,db,one,all,run,now,id,fail,audit,transaction,management,marketing,commerce,limit});
+if(!production)setInterval(()=>payments.tick().catch(()=>console.warn("USDT checks unavailable")),lab&&process.env.AM08_LOCAL_TRE?1000:10000).unref();
 const adminRoutes = createAdminRoutes({
   payments,
   marketing,

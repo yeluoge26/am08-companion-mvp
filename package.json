@@ -3,6 +3,19 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "engines": {"node": ">=24.0.0"},
-  "scripts": {"start": "node server.mjs", "test": "node --test tests/*.test.mjs", "check": "node --check server.mjs && node --check public/app.js"}
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check server.mjs && node --check public/app.js"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "ethers": "6.16.0",
+    "sharp": "0.35.6",
+    "tesseract.js": "7.0.0",
+    "tronweb": "6.2.2"
+  }
 }

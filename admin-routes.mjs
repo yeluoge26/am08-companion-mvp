@@ -139,7 +139,7 @@ export function createAdminRoutes({
       });
     if (await rbac.handle(req, res, url, user, body)) return;
     if (await safety.handle(req, res, url, user, body)) return;
-    if(route==="/api/admin/payments")return json(res,200,payments.admin(user.id,method==="POST"?body:null));
+    if(route==="/api/admin/payments")return json(res,200,await payments.admin(user.id,method==="POST"?body:null,user.staffRole==="superadmin"));
     if(route==="/api/admin/marketing") return json(res,200,method==="GET"?marketing.report():marketing.save(user.id,body));
     if (route === "/api/admin/commerce" && method === "GET")
       return json(res, 200, commerce.report(url.searchParams));

@@ -8,11 +8,17 @@ archive = root / 'data' / 'code-update.tar.gz'
 # Package a committed revision, never unrelated local work or private runtime files.
 revision=subprocess.check_output(['git','rev-parse',os.environ.get('DEPLOY_REVISION','HEAD')+'^{commit}'],cwd=root,text=True).strip()
 names=subprocess.check_output(['git','ls-tree','-r','--name-only',revision],cwd=root,text=True).splitlines()
-names=[n for n in names if ('/' not in n and n.endswith('.mjs')) or n in ['package.json','scripts/warm-square.py','scripts/operator.mjs','scripts/health-check.mjs','scripts/apply-character-prompts.mjs','character-personas.json'] or (n.startswith('public/') and n.count('/')==1) or n.startswith('public/assets/demo/')]
+names=[n for n in names if ('/' not in n and n.endswith('.mjs')) or n in ['package.json','package-lock.json','scripts/warm-square.py','scripts/operator.mjs','scripts/health-check.mjs','scripts/apply-character-prompts.mjs','character-personas.json'] or (n.startswith('public/') and n.count('/')==1) or n.startswith('public/assets/demo/')]
+retired={'wallet-signer.mjs','wallet-vault.mjs','wallet-policy.mjs'}
+if retired.intersection(names):
+    raise RuntimeError("Refusing retired wallet components")
 manifest={'commit':revision,'files':{}}
 with tarfile.open(archive, 'w:gz') as tar:
     for name in names:
         payload=subprocess.check_output(['git','show',revision+':'+name],cwd=root)
+        if name.endswith(('.mjs','.js','.py')) and any(marker in payload.lower() for marker in
+                (b'privatekey',b'private_key',b'signtransaction(',b'.trx.sign(',b'sendrawtransaction(',b'-----begin private key')):
+            raise RuntimeError('Review signing or private key reference in '+name)
         manifest['files'][name]=hashlib.sha256(payload).hexdigest()
         info=tarfile.TarInfo('deployment-demo/'+Path(name).name if name.startswith('public/assets/demo/') else name);info.size=len(payload);info.mode=0o644;tar.addfile(info,io.BytesIO(payload))
     payload=json.dumps(manifest).encode(); info=tarfile.TarInfo('release.json'); info.size=len(payload);info.mode=0o644;tar.addfile(info,io.BytesIO(payload))
@@ -29,6 +35,7 @@ def run(command):
     return output.strip()
 try:
     old = run('readlink -f /opt/candy-mvp/current')
+    run('cd '+shlex.quote(old)+' && test ! -e wallet-signer.mjs && test ! -e wallet-vault.mjs && test ! -e wallet-policy.mjs')
     print(run('if systemctl cat candy-mvp-backup.service >/dev/null 2>&1; then systemctl start candy-mvp-backup.service; else cd /opt/candy-mvp/current && runuser -u candy-mvp -- env DATA_DIR=/var/lib/candy-mvp /usr/local/bin/node scripts/operator.mjs backup; fi && systemctl is-active candy-mvp'))
     run('mkdir '+shlex.quote(release)+' && cp -a /opt/candy-mvp/current/. '+shlex.quote(release)+'/')
     with ssh.open_sftp() as s: s.put(str(archive), '/tmp/candy-code-update.tar.gz')
